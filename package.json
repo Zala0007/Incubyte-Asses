@@ -1,0 +1,39 @@
+{
+  "name": "frontrow-tickets",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.12 <23"
+  },
+  "scripts": {
+    "setup": "npm ci && npm run db:generate",
+    "dev": "concurrently -k -n api,web \"npm run dev -w @frontrow/api\" \"npm run dev -w @frontrow/web\"",
+    "db:generate": "npm run db:generate -w @frontrow/api",
+    "db:migrate": "npm run db:migrate -w @frontrow/api",
+    "db:seed": "npm run db:seed -w @frontrow/api",
+    "test": "vitest run",
+    "test:integration": "vitest run apps/backend",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test",
+    "lint": "eslint .",
+    "format:check": "prettier --check .",
+    "format": "prettier --write .",
+    "typecheck": "npm run typecheck --workspaces",
+    "build": "npm run build --workspaces",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "@playwright/test": "1.61.0",
+    "@vitest/coverage-v8": "^3.2.0",
+    "concurrently": "^9.2.0",
+    "eslint": "^9.39.0",
+    "globals": "^16.0.0",
+    "prettier": "^3.6.0",
+    "typescript": "~5.9.0",
+    "typescript-eslint": "^8.46.0",
+    "vitest": "^3.2.0"
+  }
+}
