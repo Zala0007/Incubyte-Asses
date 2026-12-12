@@ -3,6 +3,7 @@ interface RequestOptions {
   token?: string;
   body?: object;
   signal?: AbortSignal;
+  responseType?: "pdf";
 }
 
 export class ApiError extends Error {
@@ -16,9 +17,11 @@ export class ApiError extends Error {
 
 export async function request<T>(
   path: string,
-  { method = "GET", token, body, signal }: RequestOptions = {},
+  { method = "GET", token, body, signal, responseType }: RequestOptions = {},
 ): Promise<T> {
-  const headers = new Headers({ Accept: "application/json" });
+  const headers = new Headers({
+    Accept: responseType === "pdf" ? "application/pdf" : "application/json",
+  });
   if (body) headers.set("Content-Type", "application/json");
   if (token) headers.set("Authorization", "Bearer " + token);
   const origin = import.meta.env.VITE_API_ORIGIN ?? "";
@@ -35,6 +38,7 @@ export async function request<T>(
       detail?.error?.message ?? "The service is unavailable. Try again.",
     );
   }
+  if (responseType === "pdf") return (await response.blob()) as T;
   return response.status === 204
     ? (undefined as T)
     : ((await response.json()) as T);

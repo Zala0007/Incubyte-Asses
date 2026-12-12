@@ -53,7 +53,8 @@ function openBookings(
   ticketResponseStatus = 200,
 ) {
   sessionStorage.setItem("frontrow.session", JSON.stringify(session));
-  const fetch = vi.fn(async (path: string, _options: RequestInit) => {
+  const fetch = vi.fn(async (path: string, options: RequestInit) => {
+    expect(options.method).toBe("GET");
     if (path.endsWith("/bookings/me"))
       return Response.json([{ ...booking, status }]);
     if (path.endsWith(ticketPath + ".pdf")) {

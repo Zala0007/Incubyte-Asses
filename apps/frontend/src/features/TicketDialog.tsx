@@ -1,0 +1,123 @@
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { Download } from "lucide-react";
+import { ErrorNotice, Loading, Modal } from "../components/ui";
+import { errorText } from "../lib/api";
+import { money, timeLabel } from "../lib/format";
+import { useSession } from "../lib/session";
+import type { TicketEvent } from "../types";
+
+interface DigitalTicket {
+  bookingReference: string;
+  customerName: string;
+  event: Pick<TicketEvent, "name" | "venue" | "startsAt">;
+  tickets: number;
+  totalMinor: string;
+  status: "CONFIRMED";
+  qrCode: string;
+}
+
+function savePdf(file: Blob, reference: string) {
+  const url = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "frontrow-ticket-" + reference + ".pdf";
+  link.hidden = true;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function TicketDialog({
+  bookingId,
+  close,
+}: {
+  bookingId: string;
+  close: () => void;
+}) {
+  const { call, session } = useSession();
+  const path = "/bookings/" + bookingId + "/ticket";
+  const ticket = useQuery({
+    queryKey: ["booking-ticket", session?.user.id, bookingId],
+    queryFn: ({ signal }) => call<DigitalTicket>(path, { signal }),
+    staleTime: 0,
+    gcTime: 0,
+  });
+  const download = useMutation({
+    mutationFn: (reference: string) =>
+      call<Blob>(path + ".pdf", { responseType: "pdf" }).then((file) =>
+        savePdf(file, reference),
+      ),
+  });
+  const data = ticket.isSuccess ? ticket.data : null;
+
+  return (
+    <Modal title="Digital ticket" close={close} busy={download.isPending}>
+      {ticket.isPending && <Loading>Loading your ticket…</Loading>}
+      {ticket.isError && <ErrorNotice>{errorText(ticket.error)}</ErrorNotice>}
+      {data && (
+        <>
+          <div className="digital-ticket">
+            <header className="digital-ticket-header">
+              <h3>{data.event.name}</h3>
+              <span className="status confirmed">Confirmed</span>
+            </header>
+            <dl className="digital-ticket-fields">
+              <div>
+                <dt>Venue</dt>
+                <dd>{data.event.venue}</dd>
+              </div>
+              <div>
+                <dt>Date and time</dt>
+                <dd>{timeLabel(data.event.startsAt)}</dd>
+              </div>
+              <div>
+                <dt>Customer</dt>
+                <dd>{data.customerName}</dd>
+              </div>
+              <div>
+                <dt>Tickets</dt>
+                <dd>{data.tickets}</dd>
+              </div>
+              <div>
+                <dt>Booking total</dt>
+                <dd>{money(data.totalMinor)}</dd>
+              </div>
+            </dl>
+            <div className="digital-ticket-reference">
+              <img
+                src={data.qrCode}
+                width={104}
+                height={104}
+                alt="Booking reference QR code"
+              />
+              <div>
+                <p>
+                  <strong>Booking reference</strong>
+                </p>
+                <p className="digital-ticket-code">{data.bookingReference}</p>
+                <p>
+                  The QR code identifies the booking. It does not verify
+                  admission.
+                </p>
+              </div>
+            </div>
+          </div>
+          {download.isError && (
+            <ErrorNotice>{errorText(download.error)}</ErrorNotice>
+          )}
+          <div className="modal-actions">
+            <button
+              className="button primary"
+              disabled={download.isPending}
+              onClick={() => download.mutate(data.bookingReference)}
+            >
+              <Download size={17} aria-hidden />
+              {download.isPending ? "Downloading…" : "Download PDF"}
+            </button>
+          </div>
+        </>
+      )}
+    </Modal>
+  );
+}

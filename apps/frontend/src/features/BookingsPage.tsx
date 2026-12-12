@@ -7,12 +7,14 @@ import { errorText } from "../lib/api";
 import { artwork, dateLabel, money, timeLabel } from "../lib/format";
 import { useSession } from "../lib/session";
 import type { Booking } from "../types";
+import { TicketDialog } from "./TicketDialog";
 
 export function BookingsPage() {
   const { call, session } = useSession();
   const cache = useQueryClient();
   const key = ["bookings", session?.user.id];
   const [selected, setSelected] = useState<Booking | null>(null);
+  const [ticketId, setTicketId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const data = useQuery({
     queryKey: key,
@@ -87,23 +89,36 @@ export function BookingsPage() {
                 </p>
                 <strong>{money(booking.totalMinor)}</strong>
                 <span>Booked {dateLabel(booking.bookedAt)}</span>
-                {canCancel && (
-                  <button
-                    className="button outline danger-text"
-                    onClick={() => {
-                      cancel.reset();
-                      setNotice("");
-                      setSelected(booking);
-                    }}
-                  >
-                    Cancel booking
-                  </button>
+                {booking.status === "CONFIRMED" && (
+                  <div className="booking-actions">
+                    <button
+                      className="button primary"
+                      onClick={() => setTicketId(booking.id)}
+                    >
+                      View ticket
+                    </button>
+                    {canCancel && (
+                      <button
+                        className="button outline danger-text"
+                        onClick={() => {
+                          cancel.reset();
+                          setNotice("");
+                          setSelected(booking);
+                        }}
+                      >
+                        Cancel booking
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
             </article>
           );
         })}
       </div>
+      {ticketId && (
+        <TicketDialog bookingId={ticketId} close={() => setTicketId(null)} />
+      )}
       {selected && (
         <Modal
           title="Cancel this booking?"

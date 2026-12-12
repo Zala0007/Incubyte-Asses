@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
 async function register(page: Page) {
@@ -56,11 +56,31 @@ test("customer filters the catalogue, books two seats and cancels", async ({
   await expect(page.getByText("2 tickets")).toBeVisible();
   await expect(page.getByText("₹2,998")).toBeVisible();
   await capture(page, "my-bookings");
+  await page.getByRole("button", { name: "View ticket" }).click();
+  const ticket = page.getByRole("dialog", { name: "Digital ticket" });
+  await expect(ticket.getByText("Anika Joshi")).toBeVisible();
+  await expect(
+    ticket.getByRole("img", { name: "Booking reference QR code" }),
+  ).toBeVisible();
+  await capture(page, "digital-ticket");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    ticket.getByRole("button", { name: "Download PDF" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(
+    /^frontrow-ticket-[0-9a-f-]+\.pdf$/,
+  );
+  const pdf = await readFile(await download.path());
+  expect(pdf.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+  await ticket.getByRole("button", { name: "Close dialog" }).click();
   await page
     .getByRole("button", { name: "Cancel booking", exact: true })
     .click();
   await page.getByRole("button", { name: "Confirm cancellation" }).click();
   await expect(page.getByText("Cancelled", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "View ticket" })).toHaveCount(
+    0,
+  );
   await expect(
     page.getByRole("button", { name: "Cancel booking", exact: true }),
   ).toHaveCount(0);
