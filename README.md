@@ -1,0 +1,61 @@
+# Frontrow
+
+Frontrow is a ticket booking portal for live events. Customers can create an account, discover events by name, venue, category, date or price, book tickets and manage their reservations. Administrators can publish, edit and remove events and add seats. Inventory and bookings persist in PostgreSQL.
+
+![Frontrow event catalogue](docs/screenshots/catalogue.png)
+
+## Run locally
+
+You need Node.js 22.12 or newer within the 22.x release line, npm and PostgreSQL. Create two databases, `frontrow` and `frontrow_test`, with an account that can apply migrations in each. The test suite clears data from the dedicated test database. Use the test URL only for a disposable database whose name ends in `_test`.
+
+Copy `.env.example` to `.env`, then set the two database URLs, a random signing key of 32 or more characters, and an administrator email and password. The seed requires an administrator password of at least 12 characters and up to 72 UTF-8 bytes.
+
+```sh
+npm run setup
+npm run db:migrate
+npm run db:migrate:test
+npm run db:seed
+npm run dev
+```
+
+Open [the portal](http://127.0.0.1:5173). The API listens on port 3000 by default. If you set `PORT` in `.env`, the development proxy and Playwright use the same port. Register as a customer or sign in with the administrator credentials you set in `.env`. The seed inserts six example events and creates the administrator if needed. Re-running the seed keeps existing event dates, inventory and credentials.
+
+## Explore the portal
+
+| View           | Running application                                       |
+| -------------- | --------------------------------------------------------- |
+| Discover       | [Event catalogue](docs/screenshots/catalogue.png)         |
+| Search         | [Name and price filters](docs/screenshots/search.png)     |
+| Reserve        | [Ticket quantity and price](docs/screenshots/booking.png) |
+| Manage tickets | [My bookings](docs/screenshots/my-bookings.png)           |
+| Manage events  | [Administrator console](docs/screenshots/admin.png)       |
+| Mobile         | [Responsive catalogue](docs/screenshots/mobile.png)       |
+
+## Architecture
+
+The npm workspace contains a React, Tailwind and Vite SPA and a strict TypeScript Express API with Prisma. Zod validates requests. Passwords use bcrypt and protected routes use two-hour bearer sessions. Booking and cancellation update stock inside a PostgreSQL transaction with a lock on the event row. Prices use integer paise, and booking totals are serialized as strings to retain exact values.
+
+- [OpenAPI specification](docs/openapi.yaml) covers all 11 API operations.
+- [Architecture and decisions](docs/architecture.md) explains concurrency, deletion, money and time.
+- [Feature verification](docs/requirements.md) maps product requirements to automated checks.
+- [Test report](docs/test-report.md) records actual test results and coverage.
+
+The admin console lists upcoming events. Administrators can update or remove earlier events by ID through the API. Frontrow records ticket reservations without processing payments.
+
+## Verify
+
+```sh
+npm test
+npm run test:coverage
+npm run check
+npx playwright install chromium
+npm run test:e2e
+```
+
+`npm run check` runs formatting, lint, type checking, Vitest and the production build. Playwright starts the local app and expects the seeded app database and admin credentials. Use a fresh seeded database for a repeatable browser run. The [CI workflow](.github/workflows/ci.yml) creates its own databases and runs both suites.
+
+The commit history records the authentication, event, booking and ticket-control tests before their implementations. The Red commits are intentionally failing checkpoints and the Green commits restore passing behavior. See the [test report](docs/test-report.md) for the observed failures and results.
+
+## Project provenance
+
+OpenAI Codex helped implement and verify the application, including the database migrations, tests, portal, CI and documentation. The portal artwork was generated with ImageGen. The [artwork record](docs/design-assets.md) lists the prompts and asset locations.

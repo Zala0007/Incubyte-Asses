@@ -1,16 +1,16 @@
-# Assessment traceability
+# Feature verification
 
-The assessment PDF defines the mandatory product and submission requirements. The FAQ and job description provide review and engineering context. The pasted engineering brief selects PostgreSQL and proposes the additional safeguards below.
+Frontrow’s core workflows cover event discovery, ticket booking and cancellation, and event administration.
 
-| ID  | Requirement                                          | Acceptance evidence                                                                 | Status  |
-| --- | ---------------------------------------------------- | ----------------------------------------------------------------------------------- | ------- |
-| A1  | Registration, login and protected roles              | HTTP and database checks for normalization, password hashing and role enforcement   | Pending |
-| E1  | Create, edit and delete events                       | Admin permissions and unique event codes on create and edit                         | Pending |
-| E2  | Upcoming events and search                           | Combined filters, inclusive range boundaries, deterministic catalogue               | Pending |
-| B1  | Book tickets and record total                        | Quantity validation, stock, event start time and exact historical totals            | Pending |
-| B2  | Booking history and cancellation                     | Owner isolation, start time, inventory restoration and repeated request behavior    | Pending |
-| B3  | Admin seat additions                                 | Positive integer validation, permission and inventory consistency                   | Pending |
-| UI  | React and Tailwind SPA                               | Registration, discovery, booking, history and admin workflows                       | Pending |
-| D1  | Git, README, screenshots, test report and AI history | Genuine TDD and attributable commits, real browser screenshots and original exports | Pending |
+| ID  | Requirement                                       | Implementation and verification                                                                                                              | Status               |
+| --- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| A1  | Register, log in and protect routes               | [Authentication tests](../apps/backend/tests/auth.test.ts) verify JWTs, credentials, normalization and role-safe registration.               | Verified             |
+| E1  | Create, edit and delete events                    | [Event API tests](../apps/backend/tests/events.test.ts) verify admin access, validation and unique event codes.                              | Verified             |
+| E2  | List upcoming events and search                   | [Event API tests](../apps/backend/tests/events.test.ts) exercise combined filters, inclusive bounds, chronology and exclusions.              | Verified             |
+| B1  | Book tickets and store totals                     | [Booking tests](../apps/backend/tests/bookings.test.ts) check quantities, capacity, exact totals, event start and rollback.                  | Verified             |
+| B2  | Show booking history and allow owner cancellation | [Booking tests](../apps/backend/tests/bookings.test.ts) cover isolation, history, cutoff, inventory restoration and concurrent cancellation. | Verified             |
+| B3  | Add seats as an admin                             | [Booking tests](../apps/backend/tests/bookings.test.ts) verify positive quantities, permissions and concurrent updates.                      | Verified             |
+| UI  | React and Tailwind SPA                            | [Browser tests](../e2e/portal.spec.ts) exercise discovery, filters, booking, history, admin changes and mobile navigation.                   | Verified in Chromium |
+| D1  | Git, README, screenshots and test report          | [Test report](test-report.md) links coverage, test runs, screenshots and Red–Green–Refactor checkpoints.                                     | Verified locally     |
 
-Transactional locking and soft deletion are engineering safeguards. Live deployment is optional in the assessment.
+The [architecture record](architecture.md) describes inventory locking, historical prices and deletion policies. The [OpenAPI contract](openapi.yaml) lists the 11 API operations.

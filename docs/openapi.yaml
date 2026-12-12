@@ -1,0 +1,382 @@
+openapi: 3.0.3
+info:
+  title: Frontrow Event Ticket API
+  version: 1.0.0
+servers:
+  - url: http://127.0.0.1:3000/api
+security:
+  - bearerAuth: []
+paths:
+  /auth/register:
+    post:
+      summary: Register a customer and start a session
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/Credentials"
+                - type: object
+                  required: [name]
+                  properties:
+                    name: { type: string, minLength: 1, maxLength: 100 }
+      responses:
+        "201": { $ref: "#/components/responses/Session" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /auth/login:
+    post:
+      summary: Start a session using email and password
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Credentials" }
+      responses:
+        "200": { $ref: "#/components/responses/Session" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /events:
+    get:
+      summary: List upcoming events in chronological order
+      responses:
+        "200": { $ref: "#/components/responses/Events" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      summary: Create an event (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/EventInput"
+                - type: object
+                  required:
+                    [
+                      code,
+                      name,
+                      venue,
+                      category,
+                      startsAt,
+                      priceMinor,
+                      seatsAvailable,
+                    ]
+      responses:
+        "201": { $ref: "#/components/responses/Event" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /events/search:
+    get:
+      summary: Filter upcoming events
+      description: Filters combine with AND. Text filters ignore case. Dates and prices include both bounds.
+      parameters:
+        - {
+            name: name,
+            in: query,
+            schema: { type: string, maxLength: 120 },
+            description: Text contained in the event name,
+          }
+        - {
+            name: venue,
+            in: query,
+            schema: { type: string, maxLength: 120 },
+            description: Text contained in the venue,
+          }
+        - {
+            name: category,
+            in: query,
+            schema: { type: string, maxLength: 120 },
+            description: Exact category,
+          }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - {
+            name: minPrice,
+            in: query,
+            schema: { $ref: "#/components/schemas/MinorPrice" },
+          }
+        - {
+            name: maxPrice,
+            in: query,
+            schema: { $ref: "#/components/schemas/MinorPrice" },
+          }
+      responses:
+        "200": { $ref: "#/components/responses/Events" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /events/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    put:
+      summary: Update one or more event fields (admin)
+      description: seatsAvailable replaces the available count. Use add-seats for an increment.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EventInput" }
+      responses:
+        "200": { $ref: "#/components/responses/Event" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Missing" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      summary: Remove an event (admin)
+      description: A future event with confirmed bookings cannot be removed. Existing booking history is retained.
+      responses:
+        "204": { description: Event removed }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Missing" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /events/{id}/book:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      summary: Book tickets before the event starts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tickets]
+              additionalProperties: false
+              properties:
+                tickets:
+                  { type: integer, minimum: 1, maximum: 2147483647, example: 2 }
+      responses:
+        "201": { $ref: "#/components/responses/Booking" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/Missing" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /events/{id}/add-seats:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      summary: Add available seats (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [seats]
+              additionalProperties: false
+              properties:
+                seats:
+                  {
+                    type: integer,
+                    minimum: 1,
+                    maximum: 2147483647,
+                    example: 50,
+                  }
+      responses:
+        "200": { $ref: "#/components/responses/Event" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Missing" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /bookings/me:
+    get:
+      summary: Return the caller’s booking history, newest first
+      responses:
+        "200":
+          description: The caller’s confirmed and cancelled bookings
+          content:
+            application/json:
+              schema:
+                { type: array, items: { $ref: "#/components/schemas/Booking" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /bookings/{id}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      summary: Cancel a confirmed booking owned by the caller
+      responses:
+        "200": { $ref: "#/components/responses/Booking" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Missing" }
+        "409": { $ref: "#/components/responses/Conflict" }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Id:
+      {
+        name: id,
+        in: path,
+        required: true,
+        schema: { type: string, format: uuid },
+      }
+  schemas:
+    Credentials:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password:
+          {
+            type: string,
+            format: password,
+            minLength: 8,
+            description: At most 72 UTF-8 bytes,
+          }
+    Session:
+      type: object
+      required: [token, user]
+      properties:
+        token: { type: string }
+        user:
+          type: object
+          required: [id, name, email, role]
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+            email: { type: string, format: email }
+            role: { type: string, enum: [USER, ADMIN] }
+    MinorPrice:
+      {
+        type: integer,
+        minimum: 0,
+        maximum: 2147483647,
+        description: Price in integer paise,
+      }
+    EventInput:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        code:
+          {
+            type: string,
+            pattern: "^[A-Za-z0-9][A-Za-z0-9-]{0,39}$",
+            description: Codes are stored in uppercase,
+          }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        venue: { type: string, minLength: 1, maxLength: 120 }
+        category: { type: string, minLength: 1, maxLength: 120 }
+        startsAt: { type: string, format: date-time }
+        priceMinor: { $ref: "#/components/schemas/MinorPrice" }
+        seatsAvailable: { type: integer, minimum: 0, maximum: 2147483647 }
+    Event:
+      type: object
+      required:
+        [id, code, name, venue, category, startsAt, priceMinor, seatsAvailable]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        venue: { type: string }
+        category: { type: string }
+        startsAt: { type: string, format: date-time }
+        priceMinor: { $ref: "#/components/schemas/MinorPrice" }
+        seatsAvailable: { type: integer, minimum: 0 }
+    Booking:
+      type: object
+      required:
+        [
+          id,
+          userId,
+          eventId,
+          event,
+          tickets,
+          unitPriceMinor,
+          totalMinor,
+          status,
+          bookedAt,
+          cancelledAt,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        eventId: { type: string, format: uuid }
+        event: { $ref: "#/components/schemas/Event" }
+        tickets: { type: integer, minimum: 1 }
+        unitPriceMinor: { $ref: "#/components/schemas/MinorPrice" }
+        totalMinor:
+          {
+            type: string,
+            pattern: "^[0-9]+$",
+            example: "299800",
+            description: Decimal string in paise,
+          }
+        status: { type: string, enum: [CONFIRMED, CANCELLED] }
+        bookedAt: { type: string, format: date-time }
+        cancelledAt: { type: string, format: date-time, nullable: true }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+  responses:
+    Session:
+      description: Public account information and a two-hour session token
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Session" }
+    Events:
+      description: Events matching the catalogue or search
+      content:
+        application/json:
+          schema: { type: array, items: { $ref: "#/components/schemas/Event" } }
+    Event:
+      description: Current event details and availability
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Event" }
+    Booking:
+      description: Booking with its current status and exact price snapshot
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Booking" }
+    Invalid:
+      description: Invalid request body, parameters or filter range
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: Invalid credentials or missing, invalid or expired bearer token
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: The caller is missing the administrator role or is not the booking owner
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Missing:
+      description: The event or booking does not exist or is unavailable
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: The request conflicts with existing state, inventory or the event start time
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    RateLimited:
+      description: Too many authentication attempts
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
