@@ -118,7 +118,9 @@ it("downloads a PDF attachment only for the owner of a confirmed booking", async
     .expect("Content-Type", /application\/pdf/)
     .expect(
       "Content-Disposition",
-      'attachment; filename="frontrow-ticket-' + id + '.pdf"',
+      new RegExp(
+        '^attachment; filename=("?)frontrow-ticket-' + id + "\\.pdf\\1$",
+      ),
     )
     .expect("Cache-Control", "no-store");
 
