@@ -12,13 +12,10 @@ export function withEvent<T>(
 ): Promise<T> {
   return db.$transaction(
     async (tx) => {
-      const locked = await tx.$queryRaw<{ id: string }[]>`
-      SELECT "id" FROM "Event" WHERE "id" = ${id}::uuid FOR UPDATE
-    `;
-      if (locked.length === 0)
-        throw new ApiError(404, "EVENT_NOT_FOUND", "Event not found.");
-      const event = await tx.event.findUniqueOrThrow({ where: { id } });
-      if (event.deletedAt && !options?.allowDeleted)
+      const [event] = await tx.$queryRaw<Event[]>`
+        SELECT * FROM "Event" WHERE "id" = ${id}::uuid FOR UPDATE
+      `;
+      if (!event || (event.deletedAt && !options?.allowDeleted))
         throw new ApiError(404, "EVENT_NOT_FOUND", "Event not found.");
       return operation(tx, event);
     },
