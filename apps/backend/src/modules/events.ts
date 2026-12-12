@@ -3,7 +3,13 @@ import { Router } from "express";
 import { z } from "zod";
 import { ApiError, isDuplicate, read } from "../http.js";
 import { requireAdmin } from "./auth.js";
-import { MAX_INVENTORY, withEvent, type Clock } from "./event-inventory.js";
+import {
+  ensureStockCapacity,
+  MAX_INVENTORY,
+  withEvent,
+  type Clock,
+} from "./event-inventory.js";
+import { eventFields } from "./event-view.js";
 
 const eventText = z.string().trim().min(1).max(120);
 const quantity = z.number().int().nonnegative().max(MAX_INVENTORY);
@@ -53,16 +59,6 @@ const searchInput = z
     "Minimum price must be at most the maximum price.",
   );
 
-export const eventFields = {
-  id: true,
-  code: true,
-  name: true,
-  venue: true,
-  category: true,
-  startsAt: true,
-  priceMinor: true,
-  seatsAvailable: true,
-} as const;
 const chronological = [
   { startsAt: "asc" },
   { id: "asc" },
@@ -135,13 +131,16 @@ export function eventRoutes(db: PrismaClient, clock: Clock) {
     const data = read(changes, req.body);
     try {
       res.json(
-        await withEvent(db, id, (tx) =>
-          tx.event.update({
+        await withEvent(db, id, async (tx) => {
+          if (data.seatsAvailable !== undefined) {
+            await ensureStockCapacity(tx, id, data.seatsAvailable);
+          }
+          return tx.event.update({
             where: { id },
             data,
             select: eventFields,
-          }),
-        ),
+          });
+        }),
       );
     } catch (error) {
       withUniqueCode(error);
@@ -150,12 +149,26 @@ export function eventRoutes(db: PrismaClient, clock: Clock) {
 
   router.delete("/:id", requireAdmin, async (req, res) => {
     const id = read(z.uuid(), req.params.id);
-    await withEvent(db, id, (tx) =>
-      tx.event.update({
+    await withEvent(db, id, async (tx, event) => {
+      const now = clock();
+      if (
+        event.startsAt > now &&
+        (await tx.booking.findFirst({
+          where: { eventId: id, status: "CONFIRMED" },
+          select: { id: true },
+        }))
+      ) {
+        throw new ApiError(
+          409,
+          "ACTIVE_BOOKINGS",
+          "This upcoming event has confirmed bookings.",
+        );
+      }
+      return tx.event.update({
         where: { id },
-        data: { deletedAt: clock() },
-      }),
-    );
+        data: { deletedAt: now },
+      });
+    });
     res.status(204).end();
   });
 

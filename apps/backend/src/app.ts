@@ -5,6 +5,7 @@ import helmet from "helmet";
 import { ApiError, sendError } from "./http.js";
 import { authenticate, authRoutes } from "./modules/auth.js";
 import { eventRoutes } from "./modules/events.js";
+import { bookingRoutes } from "./modules/bookings.js";
 
 export interface AppOptions {
   db: PrismaClient;
@@ -58,6 +59,7 @@ export function createApp({
   app.use("/api/auth", authRoutes(db, jwtSecret));
   app.use("/api", authenticate(db, jwtSecret));
   app.use("/api/events", eventRoutes(db, clock));
+  app.use("/api", bookingRoutes(db, clock));
   app.use((_req, res) =>
     sendError(res, new ApiError(404, "NOT_FOUND", "Route not found.")),
   );
