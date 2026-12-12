@@ -3,6 +3,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { ApiError, isDuplicate, read } from "../http.js";
 import { requireAdmin } from "./auth.js";
+import { renderCalendarEvent } from "./event-calendar.js";
 import {
   ensureStockCapacity,
   MAX_INVENTORY,
@@ -75,6 +76,15 @@ function withUniqueCode(error: unknown): never {
   throw error;
 }
 
+async function visibleEvent(db: PrismaClient, id: string) {
+  const event = await db.event.findFirst({
+    where: { id, deletedAt: null },
+    select: eventFields,
+  });
+  if (!event) throw new ApiError(404, "EVENT_NOT_FOUND", "Event not found.");
+  return event;
+}
+
 export function eventRoutes(db: PrismaClient, clock: Clock) {
   const router = Router();
 
@@ -113,6 +123,37 @@ export function eventRoutes(db: PrismaClient, clock: Clock) {
         orderBy: chronological,
       }),
     );
+  });
+
+  router.get("/:id", async (req, res) => {
+    const event = await visibleEvent(db, read(z.uuid(), req.params.id));
+    const now = clock();
+    const relatedEvents = await db.event.findMany({
+      where: {
+        id: { not: event.id },
+        deletedAt: null,
+        startsAt: { gt: now },
+        category: { equals: event.category, mode: "insensitive" },
+      },
+      orderBy: chronological,
+      take: 3,
+      select: eventFields,
+    });
+    const bookingState =
+      event.startsAt <= now
+        ? "STARTED"
+        : event.seatsAvailable === 0
+          ? "SOLD_OUT"
+          : "AVAILABLE";
+    res.json({ event, bookingState, relatedEvents });
+  });
+
+  router.get("/:id/calendar.ics", async (req, res) => {
+    const event = await visibleEvent(db, read(z.uuid(), req.params.id));
+    res
+      .attachment("frontrow-event-" + event.id + ".ics")
+      .type("text/calendar")
+      .send(renderCalendarEvent(event, clock()));
   });
 
   router.post("/", requireAdmin, async (req, res) => {
