@@ -1,9 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
   ArrowDown,
   ArrowRight,
   CalendarDays,
-  Check,
   MapPin,
   Search,
   SlidersHorizontal,
@@ -11,12 +10,12 @@ import {
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { Empty, ErrorNotice, Loading, Modal } from "../components/ui";
+import { Empty, ErrorNotice, Loading } from "../components/ui";
 import { errorText } from "../lib/api";
 import { artwork, money, parseRupees, timeLabel } from "../lib/format";
 import { useSession } from "../lib/session";
 import type { Booking, TicketEvent } from "../types";
-import { BookingForm } from "./BookingForm";
+import { BookingConfirmation, BookingDialog } from "./BookingDialog";
 
 function EventCard({
   event,
@@ -37,7 +36,9 @@ function EventCard({
         <p className="event-date">
           <CalendarDays size={15} aria-hidden /> {timeLabel(event.startsAt)}
         </p>
-        <h3>{event.name}</h3>
+        <h3>
+          <Link to={"/events/" + event.id}>{event.name}</Link>
+        </h3>
         <p className="event-venue">
           <MapPin size={15} aria-hidden /> {event.venue}
         </p>
@@ -71,7 +72,6 @@ function EventCard({
 
 export function Catalogue() {
   const { call, session } = useSession();
-  const cache = useQueryClient();
   const [query, setQuery] = useState<Record<string, string>>({});
   const [category, setCategory] = useState("");
   const [advanced, setAdvanced] = useState(false);
@@ -105,25 +105,6 @@ export function Catalogue() {
     selected &&
     (events.data?.find((event) => event.id === selected.id) ?? selected);
 
-  const booking = useMutation({
-    mutationFn: ({ event, tickets }: { event: TicketEvent; tickets: number }) =>
-      call<Booking>("/events/" + event.id + "/book", {
-        method: "POST",
-        body: { tickets },
-      }),
-    onSuccess: (result) => {
-      setSelected(null);
-      setConfirmation(result);
-      void cache.invalidateQueries({ queryKey: base });
-      void cache.invalidateQueries({
-        queryKey: ["bookings", session?.user.id],
-      });
-    },
-    onError: () => {
-      void cache.invalidateQueries({ queryKey: base });
-    },
-  });
-
   function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
@@ -154,7 +135,6 @@ export function Catalogue() {
   }
 
   function openBooking(event: TicketEvent) {
-    booking.reset();
     setSelected(event);
     setConfirmation(null);
   }
@@ -286,19 +266,7 @@ export function Catalogue() {
             ))}
           </div>
         )}
-        {confirmation && (
-          <div className="confirmation" role="status">
-            <Check size={21} aria-hidden />
-            <span>
-              <strong>Booking confirmed.</strong> {confirmation.tickets}{" "}
-              {confirmation.tickets === 1 ? "ticket" : "tickets"} for{" "}
-              {confirmation.event.name}.
-            </span>
-            <Link to="/bookings">
-              View booking <ArrowRight size={15} aria-hidden />
-            </Link>
-          </div>
-        )}
+        {confirmation && <BookingConfirmation booking={confirmation} />}
         {results.isPending && <Loading>Loading events…</Loading>}
         {results.isError && (
           <ErrorNotice>
@@ -329,30 +297,15 @@ export function Catalogue() {
       </section>
 
       {activeEvent && (
-        <Modal
-          title="Book tickets"
-          busy={booking.isPending}
+        <BookingDialog
+          key={activeEvent.id}
+          event={activeEvent}
           close={() => setSelected(null)}
-        >
-          <div className="modal-event">
-            <img src={artwork(activeEvent.category)} alt="" />
-            <div>
-              <strong>{activeEvent.name}</strong>
-              <p>{timeLabel(activeEvent.startsAt)}</p>
-              <p>{activeEvent.venue}</p>
-            </div>
-          </div>
-          {booking.isError && (
-            <ErrorNotice>{errorText(booking.error)}</ErrorNotice>
-          )}
-          <BookingForm
-            event={activeEvent}
-            pending={booking.isPending}
-            onBook={(tickets) =>
-              booking.mutate({ event: activeEvent, tickets })
-            }
-          />
-        </Modal>
+          onBooked={(result) => {
+            setSelected(null);
+            setConfirmation(result);
+          }}
+        />
       )}
     </main>
   );

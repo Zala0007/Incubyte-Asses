@@ -3,9 +3,10 @@ import { mkdir, readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
 async function register(page: Page) {
+  const email = randomUUID() + "@example.test";
   await page.goto("/register");
   await page.getByLabel("Full name").fill("Anika Joshi");
-  await page.getByLabel("Email address").fill(randomUUID() + "@example.test");
+  await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password").fill("e2e-testing-password");
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(
@@ -14,6 +15,7 @@ async function register(page: Page) {
   await expect(
     page.getByRole("heading", { name: "After Hours Festival" }),
   ).toBeVisible();
+  return email;
 }
 
 async function capture(page: Page, label: string, fullPage = false) {
@@ -151,6 +153,40 @@ test("administrator creates, edits, adds seats and deletes an event", async ({
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
+});
+
+test("a shared event link returns after sign-in and downloads a calendar file", async ({
+  page,
+}) => {
+  const email = await register(page);
+  await page.getByRole("link", { name: "After Hours Festival" }).click();
+  const detail = page.getByRole("heading", {
+    name: "After Hours Festival",
+    level: 1,
+  });
+  await expect(detail).toBeVisible();
+  const sharedUrl = page.url();
+  await capture(page, "event-details");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.goto(sharedUrl);
+  await expect(
+    page.getByRole("heading", { name: "Welcome back." }),
+  ).toBeVisible();
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password").fill("e2e-testing-password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(detail).toBeVisible();
+  await expect(page).toHaveURL(sharedUrl);
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Add to calendar" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(
+    /^frontrow-event-[0-9a-f-]+\.ics$/,
+  );
+  const calendar = await readFile(await download.path(), "utf8");
+  expect(calendar).toContain("BEGIN:VCALENDAR\r\n");
+  expect(calendar).toContain("SUMMARY:After Hours Festival\r\n");
 });
 
 test("mobile navigation and catalogue fit the screen", async ({ page }) => {

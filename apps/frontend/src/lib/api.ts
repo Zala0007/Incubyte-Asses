@@ -3,8 +3,13 @@ interface RequestOptions {
   token?: string;
   body?: object;
   signal?: AbortSignal;
-  responseType?: "pdf";
+  responseType?: "pdf" | "calendar";
 }
+
+const fileTypes = {
+  pdf: "application/pdf",
+  calendar: "text/calendar",
+} as const;
 
 export class ApiError extends Error {
   constructor(
@@ -20,7 +25,7 @@ export async function request<T>(
   { method = "GET", token, body, signal, responseType }: RequestOptions = {},
 ): Promise<T> {
   const headers = new Headers({
-    Accept: responseType === "pdf" ? "application/pdf" : "application/json",
+    Accept: responseType ? fileTypes[responseType] : "application/json",
   });
   if (body) headers.set("Content-Type", "application/json");
   if (token) headers.set("Authorization", "Bearer " + token);
@@ -38,7 +43,7 @@ export async function request<T>(
       detail?.error?.message ?? "The service is unavailable. Try again.",
     );
   }
-  if (responseType === "pdf") return (await response.blob()) as T;
+  if (responseType) return (await response.blob()) as T;
   return response.status === 204
     ? (undefined as T)
     : ((await response.json()) as T);

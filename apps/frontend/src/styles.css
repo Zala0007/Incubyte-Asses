@@ -544,6 +544,114 @@ p {
   flex-wrap: wrap;
   gap: 12px;
 }
+.event-card h3 a:hover,
+.related-events a:hover strong {
+  text-decoration: underline;
+}
+.event-detail {
+  overflow: hidden;
+  margin-top: 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: #fff;
+}
+.event-detail-art {
+  display: block;
+  width: 100%;
+  height: clamp(11rem, 30vw, 23rem);
+  object-fit: cover;
+}
+.event-detail-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(12rem, 15rem);
+  gap: 1.2rem;
+  align-items: start;
+  padding: clamp(1.15rem, 4vw, 2.3rem);
+}
+.event-detail-main h1 {
+  font-size: clamp(1.8rem, 5vw, 3.25rem);
+  line-height: 1.1;
+  margin: 0.3rem 0 0.85rem;
+  overflow-wrap: anywhere;
+}
+.event-detail-category {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+.event-detail-main .event-date,
+.event-detail-main .event-venue {
+  margin: 0.4rem 0;
+  overflow-wrap: anywhere;
+}
+.event-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-top: 1.1rem;
+}
+.event-detail-feedback {
+  color: #08634c;
+  margin-top: 0.7rem;
+}
+.event-detail-share {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.7rem;
+}
+.event-detail-share input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+}
+.event-detail-booking {
+  display: grid;
+  gap: 0.65rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+.event-detail-booking strong {
+  font-size: 1.55rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.event-detail-booking p {
+  color: var(--muted);
+}
+.related-events {
+  margin-top: 1.5rem;
+}
+.related-events ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.75rem;
+}
+.related-events a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  background: #fff;
+}
+.related-events strong {
+  overflow-wrap: anywhere;
+}
+.related-events span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+@media (max-width: 620px) {
+  .event-detail-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .management-actions {
   display: flex;
   flex-wrap: wrap;

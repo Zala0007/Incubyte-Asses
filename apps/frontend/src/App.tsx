@@ -1,16 +1,32 @@
 import { Compass, LayoutGrid, LogOut, Ticket } from "lucide-react";
-import { Navigate, NavLink, Outlet, Route, Routes } from "react-router-dom";
+import {
+  Navigate,
+  NavLink,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+} from "react-router-dom";
 import { Brand } from "./components/ui";
 import { AdminPage } from "./features/AdminPage";
 import { AnalyticsPage } from "./features/AnalyticsPage";
 import { AuthPage } from "./features/AuthPage";
 import { BookingsPage } from "./features/BookingsPage";
 import { Catalogue } from "./features/Catalogue";
+import { EventDetailsPage } from "./features/EventDetailsPage";
 import { useSession } from "./lib/session";
 
 function Layout() {
   const { session, signOut } = useSession();
-  if (!session) return <Navigate to="/login" replace />;
+  const { pathname, search, hash } = useLocation();
+  if (!session)
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{ returnTo: pathname + search + hash }}
+      />
+    );
   const { user } = session;
 
   return (
@@ -81,6 +97,7 @@ export function AppRoutes() {
       />
       <Route element={<Layout />}>
         <Route index element={<Catalogue />} />
+        <Route path="/events/:eventId" element={<EventDetailsPage />} />
         <Route path="/bookings" element={<BookingsPage />} />
         <Route element={<AdminOnly />}>
           <Route path="/admin" element={<AdminPage />} />

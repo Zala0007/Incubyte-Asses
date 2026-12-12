@@ -1,6 +1,6 @@
 import { ArrowRight, CalendarDays, MapPin } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { Brand, ErrorNotice } from "../components/ui";
 import { errorText, request } from "../lib/api";
 import { useSession } from "../lib/session";
@@ -8,11 +8,19 @@ import type { Session } from "../types";
 
 export function AuthPage({ mode }: { mode: "login" | "register" }) {
   const { session, expired, signIn } = useSession();
+  const { state } = useLocation();
   const register = mode === "register";
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
-  if (session) return <Navigate to="/" replace />;
+  if (session) {
+    const target: unknown = state?.returnTo;
+    const safeTarget =
+      typeof target === "string" && /^\/(?![/\\])[^\\\t\r\n]*$/.test(target)
+        ? target
+        : "/";
+    return <Navigate to={safeTarget} replace />;
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -101,7 +109,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
           </form>
           <p className="auth-switch">
             {register ? "Already have an account?" : "New to Frontrow?"}{" "}
-            <Link to={register ? "/login" : "/register"}>
+            <Link to={register ? "/login" : "/register"} state={state}>
               {register ? "Sign in" : "Create an account"}
             </Link>
           </p>

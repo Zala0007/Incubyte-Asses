@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { ErrorNotice, Loading, Modal } from "../components/ui";
 import { errorText } from "../lib/api";
+import { saveDownload } from "../lib/download";
 import { money, timeLabel } from "../lib/format";
 import { useSession } from "../lib/session";
 import type { TicketEvent } from "../types";
@@ -14,18 +15,6 @@ interface DigitalTicket {
   totalMinor: string;
   status: "CONFIRMED";
   qrCode: string;
-}
-
-function savePdf(file: Blob, reference: string) {
-  const url = URL.createObjectURL(file);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "frontrow-ticket-" + reference + ".pdf";
-  link.hidden = true;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function TicketDialog({
@@ -46,7 +35,7 @@ export function TicketDialog({
   const download = useMutation({
     mutationFn: (reference: string) =>
       call<Blob>(path + ".pdf", { responseType: "pdf" }).then((file) =>
-        savePdf(file, reference),
+        saveDownload(file, "frontrow-ticket-" + reference + ".pdf"),
       ),
   });
   const data = ticket.isSuccess ? ticket.data : null;
