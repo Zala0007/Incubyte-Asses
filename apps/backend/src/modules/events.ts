@@ -1,0 +1,163 @@
+import type { Prisma, PrismaClient } from "@prisma/client";
+import { Router } from "express";
+import { z } from "zod";
+import { ApiError, isDuplicate, read } from "../http.js";
+import { requireAdmin } from "./auth.js";
+import { MAX_INVENTORY, withEvent, type Clock } from "./event-inventory.js";
+
+const eventText = z.string().trim().min(1).max(120);
+const quantity = z.number().int().nonnegative().max(MAX_INVENTORY);
+const timestamp = z.iso
+  .datetime({ offset: true })
+  .transform((value) => new Date(value));
+const eventInput = z.strictObject({
+  code: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(
+      /^[A-Z0-9][A-Z0-9-]{0,39}$/,
+      "Use up to 40 letters, numbers or hyphens.",
+    ),
+  name: eventText,
+  venue: eventText,
+  category: eventText,
+  startsAt: timestamp,
+  priceMinor: quantity,
+  seatsAvailable: quantity,
+});
+const changes = eventInput
+  .partial()
+  .refine(
+    (input) => Object.keys(input).length > 0,
+    "Supply at least one event field.",
+  );
+const priceFilter = z.string().regex(/^\d+$/).transform(Number).pipe(quantity);
+const searchInput = z
+  .strictObject({
+    name: eventText.optional(),
+    venue: eventText.optional(),
+    category: eventText.optional(),
+    from: timestamp.optional(),
+    to: timestamp.optional(),
+    minPrice: priceFilter.optional(),
+    maxPrice: priceFilter.optional(),
+  })
+  .refine(
+    ({ from, to }) => !from || !to || from <= to,
+    "From date must precede or match the to date.",
+  )
+  .refine(
+    ({ minPrice, maxPrice }) =>
+      minPrice === undefined || maxPrice === undefined || minPrice <= maxPrice,
+    "Minimum price must be at most the maximum price.",
+  );
+
+export const eventFields = {
+  id: true,
+  code: true,
+  name: true,
+  venue: true,
+  category: true,
+  startsAt: true,
+  priceMinor: true,
+  seatsAvailable: true,
+} as const;
+const chronological = [
+  { startsAt: "asc" },
+  { id: "asc" },
+] satisfies Prisma.EventOrderByWithRelationInput[];
+const literalPattern = (value: string) => value.replace(/[\\%_]/g, "\\$&");
+
+function withUniqueCode(error: unknown): never {
+  if (isDuplicate(error))
+    throw new ApiError(
+      409,
+      "EVENT_CODE_TAKEN",
+      "An event already uses this code.",
+    );
+  throw error;
+}
+
+export function eventRoutes(db: PrismaClient, clock: Clock) {
+  const router = Router();
+
+  router.get("/", async (_req, res) => {
+    res.json(
+      await db.event.findMany({
+        where: { deletedAt: null, startsAt: { gt: clock() } },
+        select: eventFields,
+        orderBy: chronological,
+      }),
+    );
+  });
+
+  router.get("/search", async (req, res) => {
+    const { name, venue, category, from, to, minPrice, maxPrice } = read(
+      searchInput,
+      req.query,
+    );
+    res.json(
+      await db.event.findMany({
+        where: {
+          deletedAt: null,
+          startsAt: { gt: clock(), gte: from, lte: to },
+          name: name
+            ? { contains: literalPattern(name), mode: "insensitive" }
+            : undefined,
+          venue: venue
+            ? { contains: literalPattern(venue), mode: "insensitive" }
+            : undefined,
+          category: category
+            ? { equals: category, mode: "insensitive" }
+            : undefined,
+          priceMinor: { gte: minPrice, lte: maxPrice },
+        },
+        select: eventFields,
+        orderBy: chronological,
+      }),
+    );
+  });
+
+  router.post("/", requireAdmin, async (req, res) => {
+    const data = read(eventInput, req.body);
+    try {
+      res
+        .status(201)
+        .json(await db.event.create({ data, select: eventFields }));
+    } catch (error) {
+      withUniqueCode(error);
+    }
+  });
+
+  router.put("/:id", requireAdmin, async (req, res) => {
+    const id = read(z.uuid(), req.params.id);
+    const data = read(changes, req.body);
+    try {
+      res.json(
+        await withEvent(db, id, (tx) =>
+          tx.event.update({
+            where: { id },
+            data,
+            select: eventFields,
+          }),
+        ),
+      );
+    } catch (error) {
+      withUniqueCode(error);
+    }
+  });
+
+  router.delete("/:id", requireAdmin, async (req, res) => {
+    const id = read(z.uuid(), req.params.id);
+    await withEvent(db, id, (tx) =>
+      tx.event.update({
+        where: { id },
+        data: { deletedAt: clock() },
+      }),
+    );
+    res.status(204).end();
+  });
+
+  return router;
+}

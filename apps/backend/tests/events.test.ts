@@ -146,7 +146,9 @@ describe("event catalogue and management", () => {
   });
 
   it("allows only administrators to edit or delete, hides deleted events, and preserves a deleted code", async () => {
-    const current = await db.event.create({ data: event });
+    const current = await db.event.create({
+      data: { ...event, code: "NIGHT-01" },
+    });
     const user = header((await account()).token);
     const admin = header((await account("ADMIN")).token);
     const path = "/api/events/" + current.id;

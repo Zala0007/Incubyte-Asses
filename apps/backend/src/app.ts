@@ -4,6 +4,7 @@ import express, { type ErrorRequestHandler } from "express";
 import helmet from "helmet";
 import { ApiError, sendError } from "./http.js";
 import { authenticate, authRoutes } from "./modules/auth.js";
+import { eventRoutes } from "./modules/events.js";
 
 export interface AppOptions {
   db: PrismaClient;
@@ -44,13 +45,19 @@ const handleError: ErrorRequestHandler = (error, _req, res, _next) => {
   );
 };
 
-export function createApp({ db, jwtSecret, webOrigin }: AppOptions) {
+export function createApp({
+  db,
+  jwtSecret,
+  webOrigin,
+  clock = () => new Date(),
+}: AppOptions) {
   const app = express();
   app.use(helmet());
   app.use(cors({ origin: webOrigin ?? "http://127.0.0.1:5173" }));
   app.use(express.json({ limit: "16kb" }));
   app.use("/api/auth", authRoutes(db, jwtSecret));
   app.use("/api", authenticate(db, jwtSecret));
+  app.use("/api/events", eventRoutes(db, clock));
   app.use((_req, res) =>
     sendError(res, new ApiError(404, "NOT_FOUND", "Route not found.")),
   );
