@@ -1,0 +1,351 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Pencil, Plus, Trash2, UsersRound } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { Empty, ErrorNotice, Loading, Modal } from "../components/ui";
+import { errorText } from "../lib/api";
+import { money, parseRupees, timeLabel, toLocalDateTime } from "../lib/format";
+import { useSession } from "../lib/session";
+import type { TicketEvent } from "../types";
+
+type Action =
+  | { mode: "create" }
+  | { mode: "edit" | "delete" | "seats"; event: TicketEvent };
+const titles = {
+  create: "Add an event",
+  edit: "Edit event",
+  delete: "Delete event?",
+  seats: "Add seats",
+};
+
+export function AdminPage() {
+  const { call, session } = useSession();
+  const cache = useQueryClient();
+  const key = ["events", session?.user.id];
+  const [action, setAction] = useState<Action | null>(null);
+  const [inputError, setInputError] = useState("");
+  const [notice, setNotice] = useState("");
+  const catalogue = useQuery({
+    queryKey: key,
+    queryFn: ({ signal }) => call<TicketEvent[]>("/events", { signal }),
+  });
+
+  const save = useMutation({
+    mutationFn: ({ action, body }: { action: Action; body?: object }) => {
+      if (action.mode === "create")
+        return call("/events", { method: "POST", body });
+      const path = "/events/" + action.event.id;
+      if (action.mode === "delete") return call(path, { method: "DELETE" });
+      if (action.mode === "seats")
+        return call(path + "/add-seats", { method: "POST", body });
+      return call(path, { method: "PUT", body });
+    },
+    onSuccess: (_result, { action }) => {
+      setAction(null);
+      setNotice(
+        {
+          create: "Event added.",
+          edit: "Event updated.",
+          delete: "Event deleted.",
+          seats: "Seats added.",
+        }[action.mode],
+      );
+      void cache.invalidateQueries({ queryKey: key });
+      void cache.invalidateQueries({
+        queryKey: ["bookings", session?.user.id],
+      });
+    },
+  });
+
+  function open(next: Action) {
+    save.reset();
+    setInputError("");
+    setNotice("");
+    setAction(next);
+  }
+
+  function submit(submission: FormEvent<HTMLFormElement>) {
+    submission.preventDefault();
+    if (!action || save.isPending) return;
+    setInputError("");
+    const form = new FormData(submission.currentTarget);
+    const field = (key: string) => String(form.get(key) ?? "").trim();
+    try {
+      if (action.mode === "seats") {
+        save.mutate({ action, body: { seats: Number(field("seats")) } });
+      } else if (action.mode === "create" || action.mode === "edit") {
+        const startsAt = field("startsAt");
+        const previous = action.mode === "edit" ? action.event : undefined;
+        save.mutate({
+          action,
+          body: {
+            name: field("name"),
+            code: field("code"),
+            venue: field("venue"),
+            category: field("category"),
+            startsAt:
+              previous && startsAt === toLocalDateTime(previous.startsAt)
+                ? previous.startsAt
+                : new Date(startsAt).toISOString(),
+            priceMinor: parseRupees(field("price")),
+            ...(action.mode === "create"
+              ? { seatsAvailable: Number(field("seatsAvailable")) }
+              : {}),
+          },
+        });
+      }
+    } catch (error) {
+      setInputError(
+        error instanceof Error ? error.message : "Review the event details.",
+      );
+    }
+  }
+
+  const current = action && "event" in action ? action.event : undefined;
+  return (
+    <main className="page-shell inner-page">
+      <header className="page-intro intro-actions">
+        <div>
+          <h1>Manage events</h1>
+          <p>Publish events and manage ticket availability.</p>
+        </div>
+        <button
+          className="button primary"
+          onClick={() => open({ mode: "create" })}
+        >
+          <Plus size={18} aria-hidden /> Add event
+        </button>
+      </header>
+      {notice && (
+        <div className="confirmation" role="status">
+          {notice}
+        </div>
+      )}
+      {catalogue.isPending && <Loading>Loading events…</Loading>}
+      {catalogue.isError && (
+        <ErrorNotice>
+          {errorText(catalogue.error)}{" "}
+          <button type="button" onClick={() => void catalogue.refetch()}>
+            Try again
+          </button>
+        </ErrorNotice>
+      )}
+      {catalogue.data?.length === 0 && (
+        <Empty title="No upcoming events">
+          Use Add event to publish the first one.
+        </Empty>
+      )}
+      {catalogue.data && catalogue.data.length > 0 && (
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th scope="col">Event</th>
+                <th scope="col">Starts</th>
+                <th scope="col">Price</th>
+                <th scope="col">Seats</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {catalogue.data.map((event) => (
+                <tr key={event.id}>
+                  <td>
+                    <strong>{event.name}</strong>
+                    <small>
+                      {event.code} · {event.category}
+                    </small>
+                  </td>
+                  <td>{timeLabel(event.startsAt)}</td>
+                  <td>{money(event.priceMinor)}</td>
+                  <td>{event.seatsAvailable}</td>
+                  <td>
+                    <div className="table-actions">
+                      <button
+                        className="icon-button"
+                        aria-label={"Edit " + event.name}
+                        title="Edit event"
+                        onClick={() => open({ mode: "edit", event })}
+                      >
+                        <Pencil size={17} />
+                      </button>
+                      <button
+                        className="icon-button"
+                        aria-label={"Add seats to " + event.name}
+                        title="Add seats"
+                        onClick={() => open({ mode: "seats", event })}
+                      >
+                        <UsersRound size={18} />
+                      </button>
+                      <button
+                        className="icon-button danger-text"
+                        aria-label={"Delete " + event.name}
+                        title="Delete event"
+                        onClick={() => open({ mode: "delete", event })}
+                      >
+                        <Trash2 size={17} />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {action && (
+        <Modal
+          title={titles[action.mode]}
+          busy={save.isPending}
+          close={() => setAction(null)}
+        >
+          {inputError && <ErrorNotice>{inputError}</ErrorNotice>}
+          {save.isError && <ErrorNotice>{errorText(save.error)}</ErrorNotice>}
+          {action.mode === "delete" ? (
+            <>
+              <p className="modal-copy">
+                <strong>{action.event.name}</strong> will be removed from the
+                event catalogue.
+              </p>
+              <div className="modal-actions">
+                <button
+                  className="button outline"
+                  onClick={() => setAction(null)}
+                  disabled={save.isPending}
+                >
+                  Keep event
+                </button>
+                <button
+                  className="button primary"
+                  disabled={save.isPending}
+                  onClick={() => save.mutate({ action })}
+                >
+                  Delete event
+                </button>
+              </div>
+            </>
+          ) : (
+            <form className="field-stack" onSubmit={submit}>
+              {action.mode === "seats" ? (
+                <>
+                  <p className="modal-copy">
+                    <strong>{action.event.name}</strong> ·{" "}
+                    {action.event.seatsAvailable} seats currently available
+                  </p>
+                  <label>
+                    Seats to add
+                    <input
+                      name="seats"
+                      type="number"
+                      min="1"
+                      max="2147483647"
+                      step="1"
+                      required
+                    />
+                  </label>
+                </>
+              ) : (
+                <div className="admin-form-grid">
+                  <label>
+                    Event name
+                    <input
+                      name="name"
+                      required
+                      maxLength={120}
+                      defaultValue={current?.name}
+                    />
+                  </label>
+                  <label>
+                    Event code
+                    <input
+                      name="code"
+                      required
+                      pattern="[A-Za-z0-9][A-Za-z0-9\u002D]*"
+                      maxLength={40}
+                      defaultValue={current?.code}
+                    />
+                  </label>
+                  <label>
+                    Venue
+                    <input
+                      name="venue"
+                      required
+                      maxLength={120}
+                      defaultValue={current?.venue}
+                    />
+                  </label>
+                  <label>
+                    Category
+                    <input
+                      name="category"
+                      list="admin-categories"
+                      required
+                      maxLength={120}
+                      defaultValue={current?.category}
+                    />
+                  </label>
+                  <datalist id="admin-categories">
+                    {[
+                      "Concert",
+                      "Conference",
+                      "Sports",
+                      "Theatre",
+                      "Workshop",
+                    ].map((category) => (
+                      <option key={category} value={category} />
+                    ))}
+                  </datalist>
+                  <label>
+                    Local start time
+                    <input
+                      name="startsAt"
+                      type="datetime-local"
+                      required
+                      defaultValue={
+                        current && toLocalDateTime(current.startsAt)
+                      }
+                    />
+                  </label>
+                  <label>
+                    Ticket price (₹)
+                    <input
+                      name="price"
+                      type="number"
+                      min="0"
+                      step=".01"
+                      required
+                      defaultValue={
+                        current
+                          ? (current.priceMinor / 100).toFixed(2)
+                          : undefined
+                      }
+                    />
+                  </label>
+                  {action.mode === "create" && (
+                    <label>
+                      Available seats
+                      <input
+                        name="seatsAvailable"
+                        type="number"
+                        min="0"
+                        max="2147483647"
+                        step="1"
+                        required
+                      />
+                    </label>
+                  )}
+                </div>
+              )}
+              <button className="button primary full" disabled={save.isPending}>
+                {save.isPending
+                  ? "Saving…"
+                  : action.mode === "seats"
+                    ? "Add seats"
+                    : "Save event"}
+              </button>
+            </form>
+          )}
+        </Modal>
+      )}
+    </main>
+  );
+}
