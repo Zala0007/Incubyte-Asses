@@ -1,5 +1,9 @@
-import express from "express";
 import type { PrismaClient } from "@prisma/client";
+import cors from "cors";
+import express, { type ErrorRequestHandler } from "express";
+import helmet from "helmet";
+import { ApiError, sendError } from "./http.js";
+import { authenticate, authRoutes } from "./modules/auth.js";
 
 export interface AppOptions {
   db: PrismaClient;
@@ -8,13 +12,48 @@ export interface AppOptions {
   webOrigin?: string;
 }
 
-export function createApp(_options: AppOptions) {
+const handleError: ErrorRequestHandler = (error, _req, res, _next) => {
+  if (error instanceof ApiError) {
+    sendError(res, error);
+    return;
+  }
+  if (
+    error?.type === "entity.parse.failed" ||
+    error?.type === "entity.too.large"
+  ) {
+    const oversized = error.type === "entity.too.large";
+    sendError(
+      res,
+      new ApiError(
+        oversized ? 413 : 400,
+        "INVALID_INPUT",
+        oversized
+          ? "Request body is too large."
+          : "Request body must be valid JSON.",
+      ),
+    );
+    return;
+  }
+  console.error(
+    "Unexpected API error:",
+    error instanceof Error ? error.name : typeof error,
+  );
+  sendError(
+    res,
+    new ApiError(500, "INTERNAL_ERROR", "Something went wrong. Try again."),
+  );
+};
+
+export function createApp({ db, jwtSecret, webOrigin }: AppOptions) {
   const app = express();
+  app.use(helmet());
+  app.use(cors({ origin: webOrigin ?? "http://127.0.0.1:5173" }));
   app.use(express.json({ limit: "16kb" }));
-  app.use((_req, res) => {
-    res
-      .status(404)
-      .json({ error: { code: "NOT_FOUND", message: "Route not found." } });
-  });
+  app.use("/api/auth", authRoutes(db, jwtSecret));
+  app.use("/api", authenticate(db, jwtSecret));
+  app.use((_req, res) =>
+    sendError(res, new ApiError(404, "NOT_FOUND", "Route not found.")),
+  );
+  app.use(handleError);
   return app;
 }
