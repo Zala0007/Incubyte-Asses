@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Trash2, UsersRound } from "lucide-react";
+import { ArrowRight, Pencil, Plus, Trash2, UsersRound } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { Empty, ErrorNotice, Loading, Modal } from "../components/ui";
 import { errorText } from "../lib/api";
 import { money, parseRupees, timeLabel, toLocalDateTime } from "../lib/format";
@@ -108,12 +109,17 @@ export function AdminPage() {
           <h1>Manage events</h1>
           <p>Publish events and manage ticket availability.</p>
         </div>
-        <button
-          className="button primary"
-          onClick={() => open({ mode: "create" })}
-        >
-          <Plus size={18} aria-hidden /> Add event
-        </button>
+        <div className="management-actions">
+          <Link className="button outline" to="/admin/analytics">
+            Booking analytics <ArrowRight size={16} aria-hidden />
+          </Link>
+          <button
+            className="button primary"
+            onClick={() => open({ mode: "create" })}
+          >
+            <Plus size={18} aria-hidden /> Add event
+          </button>
+        </div>
       </header>
       {notice && (
         <div className="confirmation" role="status">

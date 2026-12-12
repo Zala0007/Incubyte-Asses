@@ -136,6 +136,21 @@ test("administrator creates, edits, adds seats and deletes an event", async ({
   await row.getByRole("button", { name: "Delete " + eventName }).click();
   await page.getByRole("button", { name: "Delete event", exact: true }).click();
   await expect(row).toHaveCount(0);
+  await page.getByRole("link", { name: "Booking analytics" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Booking analytics" }),
+  ).toBeVisible();
+  await expect(page.getByText("Booking value", { exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Booking activity (UTC)" })
+      .getByRole("row"),
+  ).toHaveCount(15);
+  await capture(page, "analytics");
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
 });
 
 test("mobile navigation and catalogue fit the screen", async ({ page }) => {
