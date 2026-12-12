@@ -1,0 +1,134 @@
+import { randomUUID } from "node:crypto";
+import { mkdir } from "node:fs/promises";
+import { expect, test, type Page } from "@playwright/test";
+
+async function register(page: Page) {
+  await page.goto("/register");
+  await page.getByLabel("Full name").fill("Anika Joshi");
+  await page.getByLabel("Email address").fill(randomUUID() + "@example.test");
+  await page.getByLabel("Password").fill("e2e-testing-password");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Upcoming events" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "After Hours Festival" }),
+  ).toBeVisible();
+}
+
+async function capture(page: Page, label: string, fullPage = false) {
+  if (process.env.CAPTURE_SCREENSHOTS !== "1") return;
+  await mkdir("docs/screenshots", { recursive: true });
+  await page.screenshot({
+    path: "docs/screenshots/" + label + ".png",
+    animations: "disabled",
+    fullPage,
+  });
+}
+
+test("customer filters the catalogue, books two seats and cancels", async ({
+  page,
+}) => {
+  await register(page);
+  await capture(page, "catalogue");
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  await page.getByLabel("Event name").fill("After Hours");
+  await page.getByLabel("Max price (₹)").fill("1500");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "After Hours Festival" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "The Design Assembly" }),
+  ).toHaveCount(0);
+  await capture(page, "search");
+
+  await page
+    .getByRole("button", { name: "Book tickets for After Hours Festival" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Book tickets" });
+  await dialog.getByRole("button", { name: "Increase quantity" }).click();
+  await expect(dialog.getByText("₹2,998")).toBeVisible();
+  await capture(page, "booking");
+  await dialog.getByRole("button", { name: "Confirm booking" }).click();
+  await expect(page.getByText("Booking confirmed.")).toBeVisible();
+  await page.getByRole("link", { name: "View booking" }).click();
+  await expect(page.getByText("2 tickets")).toBeVisible();
+  await expect(page.getByText("₹2,998")).toBeVisible();
+  await capture(page, "my-bookings");
+  await page
+    .getByRole("button", { name: "Cancel booking", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Confirm cancellation" }).click();
+  await expect(page.getByText("Cancelled", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Cancel booking", exact: true }),
+  ).toHaveCount(0);
+});
+
+test("administrator creates, edits, adds seats and deletes an event", async ({
+  page,
+}) => {
+  const email = process.env.ADMIN_EMAIL;
+  const password = process.env.ADMIN_PASSWORD;
+  if (!email || !password)
+    throw new Error(
+      "Seed the E2E database and configure ADMIN_EMAIL and ADMIN_PASSWORD.",
+    );
+  await page.goto("/login");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("link", { name: "Manage", exact: true }).click();
+  await expect(
+    page.getByRole("cell", { name: /^After Hours Festival AFTER-HOURS/ }),
+  ).toBeVisible();
+  await capture(page, "admin");
+  await page.getByRole("button", { name: "Add event", exact: true }).click();
+  const eventName = "Craft Night " + randomUUID().slice(0, 6);
+  const start = new Date();
+  start.setDate(start.getDate() + 20);
+  start.setHours(18, 0, 0, 0);
+  const local = new Date(start.getTime() - start.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 16);
+  await page.getByLabel("Event name").fill(eventName);
+  await page.getByLabel("Event code").fill("E2E-" + randomUUID().slice(0, 8));
+  await page.getByLabel("Category").fill("Workshop");
+  await page.getByLabel("Venue").fill("Riverfront Studio");
+  await page.getByLabel("Local start time").fill(local);
+  await page.getByLabel("Ticket price (₹)").fill("199.5");
+  await page.getByLabel("Available seats").fill("2");
+  await page.getByRole("button", { name: "Save event" }).click();
+  const row = page.getByRole("row").filter({ hasText: eventName });
+  await expect(row.getByRole("cell", { name: "2", exact: true })).toBeVisible();
+
+  await row.getByRole("button", { name: "Edit " + eventName }).click();
+  await page.getByLabel("Ticket price (₹)").fill("249.50");
+  await page.getByRole("button", { name: "Save event" }).click();
+  await expect(row.getByRole("cell", { name: "₹249.50" })).toBeVisible();
+
+  await row.getByRole("button", { name: "Add seats to " + eventName }).click();
+  await page.getByLabel("Seats to add").fill("3");
+  await page.getByRole("button", { name: "Add seats", exact: true }).click();
+  await expect(row.getByRole("cell", { name: "5", exact: true })).toBeVisible();
+
+  await row.getByRole("button", { name: "Delete " + eventName }).click();
+  await page.getByRole("button", { name: "Delete event", exact: true }).click();
+  await expect(row).toHaveCount(0);
+});
+
+test("mobile navigation and catalogue fit the screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await register(page);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await capture(page, "mobile");
+  await page.getByRole("link", { name: "My bookings" }).click();
+  await expect(page.getByText("Your bookings will appear here")).toBeVisible();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Welcome back." }),
+  ).toBeVisible();
+});
