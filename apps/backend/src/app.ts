@@ -7,6 +7,7 @@ import { authenticate, authRoutes } from "./modules/auth.js";
 import { eventRoutes } from "./modules/events.js";
 import { bookingRoutes } from "./modules/bookings.js";
 import { ticketRoutes } from "./modules/tickets.js";
+import { analyticsRoutes } from "./modules/analytics.js";
 
 export interface AppOptions {
   db: PrismaClient;
@@ -70,6 +71,7 @@ export function createApp({
   app.use("/api/events", eventRoutes(db, clock));
   app.use("/api", bookingRoutes(db, clock));
   app.use("/api", ticketRoutes(db));
+  app.use("/api", analyticsRoutes(db, clock));
   app.use((_req, res) =>
     sendError(res, new ApiError(404, "NOT_FOUND", "Route not found.")),
   );
