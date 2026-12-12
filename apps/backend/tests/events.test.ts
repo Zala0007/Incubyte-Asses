@@ -1,0 +1,170 @@
+import { randomUUID } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { account, api, db, future, header, now } from "./harness.js";
+
+const event = {
+  name: "Midnight Sessions",
+  code: "night-01",
+  venue: "Riverfront Arena",
+  category: "Concert",
+  startsAt: future.toISOString(),
+  priceMinor: 149900,
+  seatsAvailable: 5,
+};
+
+describe("event catalogue and management", () => {
+  it("lets only an administrator create an event and normalizes its code", async () => {
+    const user = await account();
+    const admin = await account("ADMIN");
+    const res = await api
+      .post("/api/events")
+      .set(header(admin.token))
+      .send({ ...event, code: " night-01 " });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      ...event,
+      code: "NIGHT-01",
+      id: expect.any(String),
+    });
+    expect(
+      (await api.post("/api/events").set(header(user.token)).send(event))
+        .status,
+    ).toBe(403);
+  });
+
+  it("rejects code collisions on both create and update and permits retaining an event code", async () => {
+    const auth = header((await account("ADMIN")).token);
+    const first = await api.post("/api/events").set(auth).send(event);
+    const second = await api
+      .post("/api/events")
+      .set(auth)
+      .send({ ...event, code: "NIGHT-02" });
+    const id = second.body.id;
+    const duplicate = await api
+      .post("/api/events")
+      .set(auth)
+      .send({ ...event, code: " NIGHT-01 " });
+    expect(duplicate.status).toBe(409);
+    expect(duplicate.body.error.code).toBe("EVENT_CODE_TAKEN");
+    const conflicted = await api
+      .put("/api/events/" + id)
+      .set(auth)
+      .send({ code: first.body.code });
+    expect(conflicted.status).toBe(409);
+    const kept = await api
+      .put("/api/events/" + id)
+      .set(auth)
+      .send({ code: " night-02 ", venue: "Studio 4" });
+    expect(kept.status).toBe(200);
+    expect(kept.body).toMatchObject({ code: "NIGHT-02", venue: "Studio 4" });
+  });
+
+  it.each([
+    { name: "" },
+    { code: "" },
+    { venue: "" },
+    { category: "" },
+    { startsAt: "tomorrow" },
+    { priceMinor: -1 },
+    { seatsAvailable: 1.5 },
+  ])("validates event field changes %j", async (overrides) => {
+    const auth = header((await account("ADMIN")).token);
+    const res = await api
+      .post("/api/events")
+      .set(auth)
+      .send({ ...event, ...overrides });
+    expect(res.status).toBe(400);
+    expect(await db.event.count()).toBe(0);
+  });
+
+  it("lists only future, visible events in chronological order and keeps sold-out events visible", async () => {
+    const auth = header((await account()).token);
+    await db.event.createMany({
+      data: [
+        {
+          ...event,
+          code: "LATER",
+          startsAt: new Date(future.getTime() + 60_000),
+        },
+        { ...event, code: "EARLIER", seatsAvailable: 0 },
+        { ...event, code: "STARTED", startsAt: now },
+        { ...event, code: "DELETED", deletedAt: now },
+      ],
+    });
+    const list = await api.get("/api/events").set(auth);
+    expect(list.status).toBe(200);
+    expect(list.body.map((row: { code: string }) => row.code)).toEqual([
+      "EARLIER",
+      "LATER",
+    ]);
+  });
+
+  it("combines case-insensitive name, venue and category filters with inclusive dates and prices", async () => {
+    const auth = header((await account()).token);
+    await db.event.createMany({
+      data: [
+        { ...event, code: "MATCH" },
+        { ...event, code: "OTHER-PLACE", venue: "Opera House" },
+        { ...event, code: "OTHER-TITLE", name: "Dawn Session" },
+        { ...event, code: "OTHER-GENRE", category: "Sports" },
+        { ...event, code: "HIGHER-PRICE", priceMinor: 149901 },
+        {
+          ...event,
+          code: "LATER-DATE",
+          startsAt: new Date(future.getTime() + 1),
+        },
+      ],
+    });
+    const result = await api.get("/api/events/search").set(auth).query({
+      name: "MIDNIGHT",
+      venue: "riverfront",
+      category: "concert",
+      from: future.toISOString(),
+      to: future.toISOString(),
+      minPrice: 149900,
+      maxPrice: 149900,
+    });
+    expect(result.status).toBe(200);
+    expect(result.body.map((row: { code: string }) => row.code)).toEqual([
+      "MATCH",
+    ]);
+  });
+
+  it.each([
+    { minPrice: 3, maxPrice: 2 },
+    { from: future.toISOString(), to: now.toISOString() },
+    { minPrice: "" },
+  ])("rejects invalid search range %j", async (query) => {
+    expect(
+      (
+        await api
+          .get("/api/events/search")
+          .set(header((await account()).token))
+          .query(query)
+      ).status,
+    ).toBe(400);
+  });
+
+  it("allows only administrators to edit or delete, hides deleted events, and preserves a deleted code", async () => {
+    const current = await db.event.create({ data: event });
+    const user = header((await account()).token);
+    const admin = header((await account("ADMIN")).token);
+    const path = "/api/events/" + current.id;
+    expect(
+      (await api.put(path).set(user).send({ venue: "Other" })).status,
+    ).toBe(403);
+    expect((await api.delete(path).set(user)).status).toBe(403);
+    expect((await api.delete(path).set(admin)).status).toBe(204);
+    expect((await api.get("/api/events").set(user)).body).toEqual([]);
+    expect(
+      (await api.put(path).set(admin).send({ venue: "Other" })).status,
+    ).toBe(404);
+    expect((await api.delete(path).set(admin)).status).toBe(404);
+    expect(
+      (await api.delete("/api/events/" + randomUUID()).set(admin)).status,
+    ).toBe(404);
+    expect((await api.post("/api/events").set(admin).send(event)).status).toBe(
+      409,
+    );
+  });
+});
