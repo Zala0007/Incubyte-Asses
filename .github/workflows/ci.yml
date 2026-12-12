@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: frontrow
+          POSTGRES_PASSWORD: frontrow_ci
+          POSTGRES_DB: frontrow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U frontrow -d frontrow"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://frontrow:frontrow_ci@127.0.0.1:5432/frontrow
+      TEST_DATABASE_URL: postgresql://frontrow:frontrow_ci@127.0.0.1:5432/frontrow_test
+      JWT_SECRET: ci-key-for-ephemeral-postgres-and-chromium-only
+      ADMIN_EMAIL: admin@example.test
+      ADMIN_PASSWORD: ci-only-seeded-password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install and generate the Prisma client
+        run: npm run setup
+      - name: Migrate and seed the two databases
+        run: |
+          docker exec ${{ job.services.postgres.id }} createdb -U frontrow frontrow_test
+          npm run db:migrate
+          npm run db:migrate:test
+          npm run db:seed
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:coverage
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-reports
+          path: |
+            coverage/
+            playwright-report/
+          if-no-files-found: ignore

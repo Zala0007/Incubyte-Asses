@@ -14,7 +14,11 @@ export interface AppOptions {
   webOrigin?: string;
 }
 
-const handleError: ErrorRequestHandler = (error, _req, res, _next) => {
+const handleError: ErrorRequestHandler = (error, _req, res, next) => {
+  if (res.headersSent) {
+    next(error);
+    return;
+  }
   if (error instanceof ApiError) {
     sendError(res, error);
     return;
@@ -56,6 +60,10 @@ export function createApp({
   app.use(helmet());
   app.use(cors({ origin: webOrigin ?? "http://127.0.0.1:5173" }));
   app.use(express.json({ limit: "16kb" }));
+  app.use("/api", (_req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    next();
+  });
   app.use("/api/auth", authRoutes(db, jwtSecret));
   app.use("/api", authenticate(db, jwtSecret));
   app.use("/api/events", eventRoutes(db, clock));

@@ -10,6 +10,7 @@ export default tseslint.config(
       "**/test-results/**",
       "**/playwright-report/**",
       "**/.local/**",
+      ".github/modernize/.runtime/**",
     ],
   },
   js.configs.recommended,
