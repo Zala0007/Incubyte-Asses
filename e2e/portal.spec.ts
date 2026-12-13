@@ -19,7 +19,8 @@ async function register(page: Page) {
 }
 
 async function capture(page: Page, label: string, fullPage = false) {
-  if (process.env.CAPTURE_SCREENSHOTS !== "1") return;
+  const selected = process.env.CAPTURE_SCREENSHOTS;
+  if (selected !== "1" && !selected?.split(",").includes(label)) return;
   await mkdir("docs/screenshots", { recursive: true });
   await page.screenshot({
     path: "docs/screenshots/" + label + ".png",
@@ -88,7 +89,7 @@ test("customer filters the catalogue, books two seats and cancels", async ({
   ).toHaveCount(0);
 });
 
-test("administrator creates, edits, adds seats and deletes an event", async ({
+test("administrator manages events and sees a confirmed booking in analytics", async ({
   page,
 }) => {
   const email = process.env.ADMIN_EMAIL;
@@ -135,9 +136,16 @@ test("administrator creates, edits, adds seats and deletes an event", async ({
   await page.getByRole("button", { name: "Add seats", exact: true }).click();
   await expect(row.getByRole("cell", { name: "5", exact: true })).toBeVisible();
 
-  await row.getByRole("button", { name: "Delete " + eventName }).click();
-  await page.getByRole("button", { name: "Delete event", exact: true }).click();
-  await expect(row).toHaveCount(0);
+  await page.getByRole("link", { name: "Discover", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Book tickets for " + eventName })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Book tickets" })
+    .getByRole("button", { name: "Confirm booking" })
+    .click();
+  await expect(page.getByText("Booking confirmed.")).toBeVisible();
+  await page.getByRole("link", { name: "Manage", exact: true }).click();
   await page.getByRole("link", { name: "Booking analytics" }).click();
   await expect(
     page.getByRole("heading", { name: "Booking analytics" }),
@@ -148,11 +156,26 @@ test("administrator creates, edits, adds seats and deletes an event", async ({
       .getByRole("region", { name: "Booking activity (UTC)" })
       .getByRole("row"),
   ).toHaveCount(15);
-  await capture(page, "analytics");
+  const popularity = page.getByRole("region", { name: "Most popular events" });
+  await expect(popularity.getByText(eventName)).toBeVisible();
+  await capture(page, "analytics", true);
   await page.setViewportSize({ width: 390, height: 844 });
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
+
+  await page.setViewportSize({ width: 1440, height: 1040 });
+  await page.getByRole("link", { name: "My bookings" }).click();
+  const booking = page.getByRole("article").filter({ hasText: eventName });
+  await booking
+    .getByRole("button", { name: "Cancel booking", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Confirm cancellation" }).click();
+  await expect(booking.getByText("Cancelled", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Manage", exact: true }).click();
+  await row.getByRole("button", { name: "Delete " + eventName }).click();
+  await page.getByRole("button", { name: "Delete event", exact: true }).click();
+  await expect(row).toHaveCount(0);
 });
 
 test("a shared event link returns after sign-in and downloads a calendar file", async ({
