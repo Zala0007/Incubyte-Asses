@@ -36,10 +36,10 @@ Formatting, ESLint, TypeScript, 106 Vitest tests, and both production builds pas
 | Scope           |            Lines |         Branches |
 | --------------- | ---------------: | ---------------: |
 | Backend source  | 95.33% (388/407) | 84.08% (132/157) |
-| Frontend source | 79.87% (373/467) | 69.44% (359/517) |
-| All source      | 87.07% (761/874) | 72.84% (491/674) |
+| Frontend source | 80.74% (394/488) | 68.82% (362/526) |
+| All source      | 87.37% (782/895) | 72.32% (494/683) |
 
-These are Vitest V8 measurements. They include server bootstrap and frontend entry files. Playwright exercises browser behavior separately. Browser verification used Chromium. The Gate release was verified locally and awaits deployment.
+These are Vitest V8 measurements. They include server bootstrap and frontend entry files. Playwright exercises browser behavior separately. Browser verification used Chromium.
 
 The latest published verification passed on commit `c0a99bf` with 98 Vitest tests and four Chromium scenarios. [View the GitHub Actions run and test artifacts](https://github.com/Zala0007/Incubyte-Asses/actions/runs/49101238124).
 
@@ -56,5 +56,7 @@ The latest published verification passed on commit `c0a99bf` with 98 Vitest test
 The production-readiness tests initially observed 404 responses for both readiness states, rate limiting shared across distinct proxy clients, and six demo events created by the admin-only bootstrap. All four cases passed after the implementation.
 
 The six Gate integration tests initially received missing-route responses, and the frontend Gate test could not find the event selector. All passed after the new endpoints and interface were implemented.
+
+The first hosted Gate run passed the migration, API tests, and manual admission flow. Chromium timed out decoding one valid QR pattern. The trace provided the exact QR, which reproduced the failure locally. The browser regression now scans that pattern before scanning the issued ticket again, and the replacement decoder read all 64 ticket QR images in a separate local sample. [View the initial hosted run](https://github.com/Zala0007/Incubyte-Asses/actions/runs/49105271107).
 
 `38da1c4` combined the inventory row read with lock acquisition. The full 55-case Vitest suite passed after the refactor. The [CI workflow](../.github/workflows/ci.yml) runs verification from a fresh checkout on pushes and pull requests.

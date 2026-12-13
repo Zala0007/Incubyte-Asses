@@ -41,23 +41,52 @@ export function GateCamera({
       const release = () => stream.getTracks().forEach((track) => track.stop());
       if (signal.aborted) return release();
       signal.addEventListener("abort", release, { once: true });
-      const { BrowserQRCodeReader } = await import("@zxing/browser");
-      if (signal.aborted || !video.current) return;
-      const controls = await new BrowserQRCodeReader().decodeFromStream(
-        stream,
-        video.current,
-        (result) => {
-          if (!result || signal.aborted) return;
-          stop();
-          onRead(result.getText());
+      const { default: decodeQr } = await import("jsqr");
+      if (signal.aborted) return;
+      const preview = video.current;
+      if (!preview) return stop();
+      preview.srcObject = stream;
+      signal.addEventListener(
+        "abort",
+        () => {
+          preview.pause();
+          preview.srcObject = null;
         },
+        { once: true },
       );
-      if (signal.aborted) {
-        controls.stop();
-      } else {
-        signal.addEventListener("abort", () => controls.stop(), { once: true });
-        setPhase("scanning");
-      }
+      await preview.play();
+      if (signal.aborted) return;
+
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      if (!context) throw new Error("Camera frames cannot be read.");
+      const timer = window.setInterval(() => {
+        const { videoWidth, videoHeight, readyState } = preview;
+        if (
+          readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
+          !videoWidth ||
+          !videoHeight
+        )
+          return;
+        const scale = Math.min(1, 640 / Math.max(videoWidth, videoHeight));
+        const width = Math.max(1, Math.round(videoWidth * scale));
+        const height = Math.max(1, Math.round(videoHeight * scale));
+        if (canvas.width !== width || canvas.height !== height) {
+          canvas.width = width;
+          canvas.height = height;
+        }
+        context.drawImage(preview, 0, 0, width, height);
+        const frame = context.getImageData(0, 0, width, height);
+        const result = decodeQr(frame.data, width, height);
+        if (result?.data) {
+          stop();
+          onRead(result.data);
+        }
+      }, 150);
+      signal.addEventListener("abort", () => window.clearInterval(timer), {
+        once: true,
+      });
+      setPhase("scanning");
     } catch (cause) {
       if (signal.aborted) return;
       const denied = cause instanceof Error && cause.name === "NotAllowedError";
