@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
+import QRCode from "qrcode";
 
 async function register(page: Page) {
   const email = randomUUID() + "@example.test";
@@ -354,27 +355,44 @@ test("a customer ticket admits its group exactly once at Gate Management", async
     await capture(page, "gate-success", true);
     await page.getByRole("button", { name: "Verify next ticket" }).click();
     await expect(page.getByLabel("Booking reference")).toBeFocused();
-    await page.evaluate((imageUrl) => {
-      Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
-        configurable: true,
-        value: async () => {
-          const qr = new Image();
-          qr.src = imageUrl;
-          await qr.decode();
-          const canvas = document.createElement("canvas");
-          canvas.width = canvas.height = 320;
-          const context = canvas.getContext("2d")!;
-          const stream = canvas.captureStream(12);
-          const track = stream.getVideoTracks()[0];
-          const refresh = window.setInterval(() => {
-            if (track.readyState === "ended") window.clearInterval(refresh);
-            else context.drawImage(qr, 0, 0, 320, 320);
-          }, 90);
-          return stream;
-        },
-      });
-    }, qrCode);
-    await page.getByRole("button", { name: "Start camera" }).click();
+    async function scanCameraFrame(image: string) {
+      await page.evaluate((imageUrl) => {
+        Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+          configurable: true,
+          value: async () => {
+            const qr = new Image();
+            qr.src = imageUrl;
+            await qr.decode();
+            const canvas = document.createElement("canvas");
+            canvas.width = canvas.height = 320;
+            const context = canvas.getContext("2d")!;
+            const stream = canvas.captureStream(12);
+            const track = stream.getVideoTracks()[0];
+            const refresh = window.setInterval(() => {
+              if (track.readyState === "ended") window.clearInterval(refresh);
+              else context.drawImage(qr, 0, 0, 320, 320);
+            }, 90);
+            return stream;
+          },
+        });
+      }, image);
+      await page.getByRole("button", { name: "Start camera" }).click();
+    }
+    // This pattern reproduced the scanner failure in hosted Chromium.
+    const regressionReference = "9af72b40-2e3a-490b-9f56-eddec6547cc8";
+    const regressionImage = await QRCode.toDataURL(regressionReference, {
+      errorCorrectionLevel: "M",
+      margin: 4,
+      width: 320,
+    });
+    await scanCameraFrame(regressionImage);
+    await expect(
+      page.getByRole("heading", { name: "Ticket not found" }),
+    ).toBeVisible();
+    await expect(page.getByLabel("Booking reference")).toHaveValue(
+      regressionReference,
+    );
+    await scanCameraFrame(qrCode);
     await expect(
       page.getByRole("heading", { name: "Already checked in" }),
     ).toBeVisible();
