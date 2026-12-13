@@ -122,6 +122,9 @@ test("administrator manages events and sees a confirmed booking in analytics", a
   await page.getByLabel("Local start time").fill(local);
   await page.getByLabel("Ticket price (₹)").fill("199.5");
   await page.getByLabel("Available seats").fill("2");
+  await page
+    .getByLabel("Cover photo")
+    .setInputFiles("apps/frontend/public/images/concert.webp");
   await page.getByRole("button", { name: "Save event" }).click();
   const row = page.getByRole("row").filter({ hasText: eventName });
   await expect(row.getByRole("cell", { name: "2", exact: true })).toBeVisible();
@@ -136,6 +139,24 @@ test("administrator manages events and sees a confirmed booking in analytics", a
   await page.getByRole("button", { name: "Add seats", exact: true }).click();
   await expect(row.getByRole("cell", { name: "5", exact: true })).toBeVisible();
 
+  await page.getByRole("link", { name: "Discover", exact: true }).click();
+  const card = page.getByRole("article").filter({ hasText: eventName });
+  await expect(card.locator("img")).toHaveAttribute(
+    "src",
+    /\/api\/event-covers\//,
+  );
+  await expect
+    .poll(() =>
+      card
+        .locator("img")
+        .evaluate((image: HTMLImageElement) => image.naturalWidth),
+    )
+    .toBeGreaterThan(0);
+  await card.getByRole("link", { name: eventName }).click();
+  await expect(page.locator(".event-detail-art")).toHaveAttribute(
+    "src",
+    /\/api\/event-covers\//,
+  );
   await page.getByRole("link", { name: "Discover", exact: true }).click();
   await page
     .getByRole("button", { name: "Book tickets for " + eventName })

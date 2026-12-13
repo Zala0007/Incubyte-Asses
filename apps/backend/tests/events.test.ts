@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { account, api, db, future, header, now } from "./harness.js";
 
@@ -13,6 +14,70 @@ const event = {
 };
 
 describe("event catalogue and management", () => {
+  it("publishes an uploaded cover on the catalogue and event details", async () => {
+    const auth = header((await account("ADMIN")).token);
+    const photo = await readFile("apps/frontend/public/images/concert.webp");
+    const created = await api
+      .post("/api/events")
+      .set(auth)
+      .send({ ...event, coverPhoto: photo.toString("base64") })
+      .expect(201);
+    const { id, coverPhotoKey } = created.body;
+    expect(coverPhotoKey).toMatch(/^[0-9a-f-]{36}$/);
+    expect(created.body).not.toHaveProperty("coverPhoto");
+    const catalogue = await api.get("/api/events").set(auth).expect(200);
+    expect(catalogue.body[0]).toMatchObject({ id, coverPhotoKey });
+    const details = await api
+      .get("/api/events/" + id)
+      .set(auth)
+      .expect(200);
+    expect(details.body.event).toMatchObject({ coverPhotoKey });
+    const image = await api
+      .get("/api/event-covers/" + coverPhotoKey)
+      .expect("Content-Type", /image\/webp/)
+      .expect("Cross-Origin-Resource-Policy", "cross-origin")
+      .expect(200);
+    expect(image.body).toEqual(photo);
+  });
+
+  it("validates cover edits and removes replaced, cleared and deleted covers", async () => {
+    const auth = header((await account("ADMIN")).token);
+    const customer = header((await account()).token);
+    const photo = await readFile("apps/frontend/public/images/sports.webp");
+    const created = await api
+      .post("/api/events")
+      .set(auth)
+      .send(event)
+      .expect(201);
+    const path = "/api/events/" + created.body.id;
+    expect(created.body.coverPhotoKey).toBeNull();
+    await api
+      .put(path)
+      .set(auth)
+      .send({ coverPhoto: "bm90LXdlYnA=" })
+      .expect(400);
+    await api
+      .put(path)
+      .set(customer)
+      .send({ coverPhoto: photo.toString("base64") })
+      .expect(403);
+    const upload = () =>
+      api
+        .put(path)
+        .set(auth)
+        .send({ coverPhoto: photo.toString("base64") })
+        .expect(200);
+    const first = (await upload()).body.coverPhotoKey;
+    const replacement = (await upload()).body.coverPhotoKey;
+    expect(replacement).not.toEqual(first);
+    await api.get("/api/event-covers/" + first).expect(404);
+    await api.put(path).set(auth).send({ coverPhoto: null }).expect(200);
+    await api.get("/api/event-covers/" + replacement).expect(404);
+    const last = (await upload()).body.coverPhotoKey;
+    await api.delete(path).set(auth).expect(204);
+    await api.get("/api/event-covers/" + last).expect(404);
+  });
+
   it("lets only an administrator create an event and normalizes its code", async () => {
     const user = await account();
     const admin = await account("ADMIN");
