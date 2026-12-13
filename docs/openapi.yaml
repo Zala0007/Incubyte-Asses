@@ -274,7 +274,7 @@ paths:
       - $ref: "#/components/parameters/Id"
     get:
       summary: View a confirmed digital ticket as its owner
-      description: The QR encodes the booking reference only. It does not verify admission.
+      description: The QR encodes the existing booking reference for Gate verification. The response includes recorded admission time.
       responses:
         "200":
           description: Owner's digital ticket with its historical booking price
@@ -316,7 +316,7 @@ paths:
   /admin/analytics:
     get:
       summary: Report booking metrics for administrators
-      description: Booking value and ticket totals count confirmed bookings. Activity shows creation and cancellation separately for the last 14 UTC dates.
+      description: Booking value and ticket totals count confirmed bookings. Activity covers the last 14 UTC dates. Attendance uses confirmed ticket quantities.
       responses:
         "200":
           description: Booking totals, upcoming occupancy, top five events, and daily activity
@@ -326,9 +326,99 @@ paths:
                 $ref: "#/components/schemas/BookingAnalytics"
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /admin/tickets/verify:
+    post:
+      summary: Verify a ticket for a selected event (admin)
+      description: Read-only. A valid ticket still requires explicit admission confirmation.
+      requestBody: { $ref: "#/components/requestBodies/GateTicket" }
+      responses:
+        "200":
+          description: Verification result and any existing admission
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GateResult" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /admin/tickets/check-in:
+    post:
+      summary: Admit all tickets in a booking (admin)
+      requestBody: { $ref: "#/components/requestBodies/GateTicket" }
+      responses:
+        "201":
+          description: Admission recorded
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GateResult" }
+        "409":
+          description: The booking cannot be admitted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GateResult" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Missing" }
+  /admin/gate/events:
+    get:
+      summary: Search started and upcoming events (admin)
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string, maxLength: 120 }
+      responses:
+        "200":
+          description: Up to 20 started and 20 upcoming matching events
+          content:
+            application/json:
+              schema:
+                {
+                  type: array,
+                  items: { $ref: "#/components/schemas/GateEvent" },
+                }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /admin/gate/events/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      summary: Read selected event attendance and recent check-ins (admin)
+      responses:
+        "200":
+          description: Current event attendance
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [event, attendance, recent]
+                properties:
+                  event: { $ref: "#/components/schemas/GateEvent" }
+                  attendance: { $ref: "#/components/schemas/Attendance" }
+                  recent:
+                    {
+                      type: array,
+                      maxItems: 10,
+                      items: { $ref: "#/components/schemas/RecentAdmission" },
+                    }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Missing" }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  requestBodies:
+    GateTicket:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [bookingReference, eventId]
+            properties:
+              bookingReference: { type: string, maxLength: 120 }
+              eventId: { type: string, format: uuid }
   parameters:
     Id:
       {
@@ -338,6 +428,78 @@ components:
         schema: { type: string, format: uuid },
       }
   schemas:
+    OwnerAdmission:
+      type: object
+      nullable: true
+      required: [checkedInAt]
+      properties:
+        checkedInAt: { type: string, format: date-time }
+    GateEvent:
+      type: object
+      required: [id, name, venue, category, startsAt, state, coverPhotoKey]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        venue: { type: string }
+        category: { type: string }
+        startsAt: { type: string, format: date-time }
+        state: { type: string, enum: [STARTED, UPCOMING] }
+        coverPhotoKey: { type: string, format: uuid, nullable: true }
+    Attendance:
+      type: object
+      required: [reserved, admitted, remaining, rate]
+      properties:
+        reserved: { type: integer, minimum: 0 }
+        admitted: { type: integer, minimum: 0 }
+        remaining: { type: integer, minimum: 0 }
+        rate: { type: number, minimum: 0, maximum: 100 }
+    AdmissionRecord:
+      type: object
+      nullable: true
+      required: [attendees, checkedInAt]
+      properties:
+        attendees: { type: integer, minimum: 1 }
+        checkedInAt: { type: string, format: date-time }
+        administrator:
+          type: object
+          required: [id, name]
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+    RecentAdmission:
+      allOf:
+        - $ref: "#/components/schemas/AdmissionRecord"
+        - type: object
+          required: [bookingReference, eventName, administrator]
+          properties:
+            bookingReference: { type: string, format: uuid }
+            eventName: { type: string }
+    GateResult:
+      type: object
+      required: [state]
+      properties:
+        state:
+          type: string
+          enum:
+            [
+              VALID,
+              ADMITTED,
+              INVALID_REFERENCE,
+              CANCELLED,
+              ALREADY_CHECKED_IN,
+              WRONG_EVENT,
+              EVENT_NOT_STARTED,
+              EVENT_UNAVAILABLE,
+            ]
+        bookingReference: { type: string, format: uuid }
+        event:
+          type: object
+          required: [id, name]
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+        tickets: { type: integer, minimum: 1 }
+        admission: { $ref: "#/components/schemas/AdmissionRecord" }
     Credentials:
       type: object
       required: [email, password]
@@ -430,6 +592,7 @@ components:
           status,
           bookedAt,
           cancelledAt,
+          admission,
         ]
       properties:
         id: { type: string, format: uuid }
@@ -448,6 +611,7 @@ components:
         status: { type: string, enum: [CONFIRMED, CANCELLED] }
         bookedAt: { type: string, format: date-time }
         cancelledAt: { type: string, format: date-time, nullable: true }
+        admission: { $ref: "#/components/schemas/OwnerAdmission" }
     EventDetails:
       type: object
       required: [event, bookingState, relatedEvents]
@@ -471,6 +635,7 @@ components:
           totalMinor,
           status,
           qrCode,
+          admission,
         ]
       properties:
         bookingReference: { type: string, format: uuid }
@@ -492,10 +657,32 @@ components:
         status: { type: string, enum: [CONFIRMED] }
         qrCode:
           { type: string, description: PNG data URL for the opaque reference }
+        admission: { $ref: "#/components/schemas/OwnerAdmission" }
     BookingAnalytics:
       type: object
-      required: [summary, occupancy, popularEvents, activity]
+      required: [summary, occupancy, popularEvents, activity, attendance]
       properties:
+        attendance:
+          type: object
+          required: [summary, events, recent]
+          properties:
+            summary: { $ref: "#/components/schemas/Attendance" }
+            events:
+              type: array
+              items:
+                allOf:
+                  - $ref: "#/components/schemas/Attendance"
+                  - type: object
+                    required: [eventId, eventName]
+                    properties:
+                      eventId: { type: string, format: uuid }
+                      eventName: { type: string }
+            recent:
+              {
+                type: array,
+                maxItems: 10,
+                items: { $ref: "#/components/schemas/RecentAdmission" },
+              }
         summary:
           type: object
           required:

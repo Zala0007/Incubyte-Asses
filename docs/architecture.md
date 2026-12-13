@@ -26,9 +26,17 @@ The browser stores a short-lived bearer token in sessionStorage so a refresh can
 
 ## Tickets and event links
 
-The digital ticket uses the booking's existing UUID as its unique reference. Both ticket endpoints look up the booking by ID and authenticated owner and reject cancelled bookings. The API renders PDFs on demand and returns the historical booking price. The QR code holds only the booking reference. Frontrow has no admission verification mechanism, and a previously downloaded file cannot be recalled. The PDF uses embedded Latin, Devanagari, and Gujarati fonts for customer and event text.
+The digital ticket uses the booking's existing UUID as its unique reference. Both ticket endpoints look up the booking by ID and authenticated owner and reject cancelled bookings. The API renders PDFs on demand and returns the historical booking price. The QR code holds only the booking reference, so already-issued copies can be checked against the current admission state at the gate. The PDF uses embedded Latin, Devanagari, and Gujarati fonts for customer and event text.
 
 The event details read and iCalendar export require a session. Event pages preserve the return path through sign-in and reuse the catalogue's booking dialog. The server controls booking availability and related events. Calendar files use an event-specific UID and a UTC start time.
+
+## Gate admission
+
+The administrator-only `POST /admin/tickets/verify` returns a decision for the selected event and booking reference. `POST /admin/tickets/check-in` takes the same parameters and rereads the booking after acquiring the event lock shared with cancellations and event edits. The admission insert records the full ticket quantity, operator, and time in a single transaction. A unique booking constraint provides a database backstop against duplicate check-ins. Admission leaves the booking confirmed and its price and seat inventory intact.
+
+Check-in opens at the scheduled start and admits all tickets in a booking together. There is no early or partial admission. An admitted booking stays ineligible for cancellation if its event is later rescheduled. Each camera frame stays in the browser, and the API receives only the reference and selected event.
+
+`GET /admin/gate/events` searches selectable events, including events that have started. `GET /admin/gate/events/{id}` reports reserved, admitted and remaining tickets and the latest ten check-ins. The analytics dashboard also reports per-event attendance. Active reservations exclude cancelled bookings. The rate is admitted attendees divided by reserved tickets and rounded to one decimal place. Zero reservations produce a zero rate.
 
 ## Analytics and readiness
 

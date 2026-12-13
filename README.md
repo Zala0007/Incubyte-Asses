@@ -1,6 +1,6 @@
 # Frontrow
 
-Frontrow is a ticket booking portal for live events. Customers can filter the catalogue, share event pages, export calendar files, reserve seats, and download digital tickets. Administrators manage events and review booking activity. Inventory and reservations persist in PostgreSQL.
+Frontrow takes live events from discovery to admission. Customers can filter the catalogue, reserve seats, and download digital tickets. Administrators publish events, verify tickets at the entrance, and track reservations and attendance. PostgreSQL stores inventory, bookings, and admissions.
 
 ![Frontrow event catalogue](docs/screenshots/catalogue.png)
 
@@ -31,6 +31,7 @@ Open [the portal](http://127.0.0.1:5173). The API listens on port 3000 by defaul
 | Print a ticket  | [Digital ticket](docs/screenshots/digital-ticket.png)     |
 | Manage events   | [Administrator console](docs/screenshots/admin.png)       |
 | Review activity | [Administrator analytics](docs/screenshots/analytics.png) |
+| Admit a group   | [Gate Management](docs/screenshots/gate-desktop.png)      |
 | Share an event  | [Event details](docs/screenshots/event-details.png)       |
 | Mobile          | [Responsive catalogue](docs/screenshots/mobile.png)       |
 
@@ -45,7 +46,17 @@ The npm workspace contains a React, Tailwind and Vite SPA and a strict TypeScrip
 
 The admin console lists upcoming events. Administrators can update or remove earlier events by ID through the API. Frontrow records ticket reservations without processing payments.
 
-Confirmed bookings have owner-only PDF downloads. Cancelled bookings remain in history and can no longer generate a PDF. Ticket QR codes contain the booking reference without verifying admission. Shared event links take visitors back to the event after sign-in.
+Confirmed bookings have owner-only PDF downloads. Cancelled bookings remain in history and can no longer generate a PDF. Shared event links take visitors back to the event after sign-in.
+
+## Frontrow Gate
+
+1. Sign in as an administrator, open **Gate**, and select the event. The selector includes started and upcoming events.
+2. Select **Start camera** and scan the customer's existing QR code. You can also paste the booking reference into **Booking reference** and select **Verify ticket**.
+3. Once the event starts, confirm admission with the full group present. The screen shows the recorded check-in and refreshes attendance. A copied QR code returns **Already checked in** after the first confirmation.
+
+Gate admits the entire reservation together. Admission starts at the event’s scheduled start time. The browser requests camera permission on demand and processes frames locally. Manual verification works without camera permission. The [architecture notes](docs/architecture.md#gate-admission) describe concurrency, data handling, and how attendance is calculated.
+
+Browser captures show [the mobile gate](docs/screenshots/gate-mobile.png), [a valid ticket](docs/screenshots/gate-valid.png), [confirmed admission](docs/screenshots/gate-success.png), [a duplicate ticket](docs/screenshots/gate-duplicate.png), and [event attendance analytics](docs/screenshots/gate-analytics.png).
 
 ## Verify
 
@@ -67,4 +78,4 @@ The [deployment guide](docs/deployment.md) covers PostgreSQL migrations, adminis
 
 ## Project provenance
 
-OpenAI Codex helped implement and verify the application, including the database migrations, tests, portal, CI and documentation. The portal artwork was generated with ImageGen. The [artwork record](docs/design-assets.md) lists the prompts and asset locations.
+OpenAI Codex helped implement and verify the application, including the database migrations, tests, portal, CI and documentation. It assisted with Frontrow Gate’s verification rules, admission transactions, interface, camera integration and browser tests. The portal artwork was generated with ImageGen. The [artwork record](docs/design-assets.md) lists the prompts and asset locations.
