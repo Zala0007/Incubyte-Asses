@@ -9,10 +9,11 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
+import { EventCover } from "../components/EventCover";
 import { ErrorNotice, Loading } from "../components/ui";
 import { errorText } from "../lib/api";
 import { saveDownload } from "../lib/download";
-import { artwork, money, timeLabel } from "../lib/format";
+import { money, timeLabel } from "../lib/format";
 import { useSession } from "../lib/session";
 import type { Booking, TicketEvent } from "../types";
 import { BookingConfirmation, BookingDialog } from "./BookingDialog";
@@ -75,11 +76,7 @@ function EventDetails({ eventId }: { eventId: string }) {
       {data && (
         <>
           <article className="event-detail">
-            <img
-              className="event-detail-art"
-              src={artwork(data.event.category)}
-              alt=""
-            />
+            <EventCover event={data.event} className="event-detail-art" />
             <div className="event-detail-main">
               <div>
                 <p className="event-detail-category">{data.event.category}</p>

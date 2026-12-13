@@ -3,17 +3,25 @@ import { ApiError } from "../http.js";
 
 export const MAX_INVENTORY = 2_147_483_647;
 export type Clock = () => Date;
+type InventoryEvent = Pick<
+  Event,
+  "id" | "startsAt" | "priceMinor" | "seatsAvailable" | "deletedAt"
+>;
 
 export function withEvent<T>(
   db: PrismaClient,
   id: string,
-  operation: (tx: Prisma.TransactionClient, event: Event) => Promise<T>,
+  operation: (
+    tx: Prisma.TransactionClient,
+    event: InventoryEvent,
+  ) => Promise<T>,
   options?: { allowDeleted: boolean },
 ): Promise<T> {
   return db.$transaction(
     async (tx) => {
-      const [event] = await tx.$queryRaw<Event[]>`
-        SELECT * FROM "Event" WHERE "id" = ${id}::uuid FOR UPDATE
+      const [event] = await tx.$queryRaw<InventoryEvent[]>`
+        SELECT "id", "startsAt", "priceMinor", "seatsAvailable", "deletedAt"
+        FROM "Event" WHERE "id" = ${id}::uuid FOR UPDATE
       `;
       if (!event || (event.deletedAt && !options?.allowDeleted))
         throw new ApiError(404, "EVENT_NOT_FOUND", "Event not found.");

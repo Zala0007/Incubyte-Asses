@@ -8,6 +8,7 @@ import { eventRoutes } from "./modules/events.js";
 import { bookingRoutes } from "./modules/bookings.js";
 import { ticketRoutes } from "./modules/tickets.js";
 import { analyticsRoutes } from "./modules/analytics.js";
+import { eventBodyLimit, eventCoverRoutes } from "./modules/event-cover.js";
 
 export interface AppOptions {
   db: PrismaClient;
@@ -73,7 +74,11 @@ export function createApp({
       res.status(503).json({ status: "unavailable" });
     }
   });
+  const eventJson = express.json({ limit: eventBodyLimit });
+  app.post("/api/events", eventJson);
+  app.put("/api/events/:id", eventJson);
   app.use(express.json({ limit: "16kb" }));
+  app.use("/api/event-covers", eventCoverRoutes(db));
   app.use("/api", (_req, res, next) => {
     res.set("Cache-Control", "no-store");
     next();

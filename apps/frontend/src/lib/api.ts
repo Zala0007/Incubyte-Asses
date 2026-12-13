@@ -10,6 +10,11 @@ const fileTypes = {
   pdf: "application/pdf",
   calendar: "text/calendar",
 } as const;
+const apiOrigin = import.meta.env.VITE_API_ORIGIN ?? "";
+
+export function eventCoverUrl(key: string) {
+  return apiOrigin + "/api/event-covers/" + encodeURIComponent(key);
+}
 
 export class ApiError extends Error {
   constructor(
@@ -29,8 +34,7 @@ export async function request<T>(
   });
   if (body) headers.set("Content-Type", "application/json");
   if (token) headers.set("Authorization", "Bearer " + token);
-  const origin = import.meta.env.VITE_API_ORIGIN ?? "";
-  const response = await fetch(origin + "/api" + path, {
+  const response = await fetch(apiOrigin + "/api" + path, {
     method,
     headers,
     signal,

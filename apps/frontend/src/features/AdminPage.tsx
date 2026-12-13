@@ -2,8 +2,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Pencil, Plus, Trash2, UsersRound } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
+import { EventCover } from "../components/EventCover";
 import { Empty, ErrorNotice, Loading, Modal } from "../components/ui";
 import { errorText } from "../lib/api";
+import { encodeCoverPhoto } from "../lib/cover-photo";
 import { money, parseRupees, timeLabel, toLocalDateTime } from "../lib/format";
 import { useSession } from "../lib/session";
 import type { TicketEvent } from "../types";
@@ -31,7 +33,21 @@ export function AdminPage() {
   });
 
   const save = useMutation({
-    mutationFn: ({ action, body }: { action: Action; body?: object }) => {
+    mutationFn: async ({
+      action,
+      body,
+      cover,
+    }: {
+      action: Action;
+      body?: object;
+      cover?: File | null;
+    }) => {
+      if (cover !== undefined) {
+        body = {
+          ...body,
+          coverPhoto: cover && (await encodeCoverPhoto(cover)),
+        };
+      }
       if (action.mode === "create")
         return call("/events", { method: "POST", body });
       const path = "/events/" + action.event.id;
@@ -76,8 +92,15 @@ export function AdminPage() {
       } else if (action.mode === "create" || action.mode === "edit") {
         const startsAt = field("startsAt");
         const previous = action.mode === "edit" ? action.event : undefined;
+        const photo = form.get("coverPhoto");
         save.mutate({
           action,
+          cover:
+            photo instanceof File && photo.size
+              ? photo
+              : form.has("removeCover")
+                ? null
+                : undefined,
           body: {
             name: field("name"),
             code: field("code"),
@@ -339,6 +362,32 @@ export function AdminPage() {
                       />
                     </label>
                   )}
+                  <div className="admin-cover-field">
+                    {current?.coverPhotoKey && (
+                      <EventCover
+                        event={current}
+                        className="admin-cover-preview"
+                      />
+                    )}
+                    <label>
+                      Cover photo (optional)
+                      <input
+                        name="coverPhoto"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        aria-describedby="admin-cover-formats"
+                      />
+                    </label>
+                    <small id="admin-cover-formats">
+                      JPEG, PNG or WebP, up to 10 MB.
+                    </small>
+                    {current?.coverPhotoKey && (
+                      <label className="remove-cover">
+                        <input name="removeCover" type="checkbox" />
+                        Remove current photo
+                      </label>
+                    )}
+                  </div>
                 </div>
               )}
               <button className="button primary full" disabled={save.isPending}>

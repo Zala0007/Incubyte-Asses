@@ -177,6 +177,23 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Missing" }
         "409": { $ref: "#/components/responses/Conflict" }
+  /event-covers/{key}:
+    get:
+      summary: Download an event cover photo
+      description: The opaque key is returned in event responses when a cover is available.
+      security: []
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: WebP cover photo
+          content:
+            image/webp:
+              schema: { type: string, format: binary }
+        "404": { $ref: "#/components/responses/Missing" }
   /events/{id}/calendar.ics:
     parameters:
       - $ref: "#/components/parameters/Id"
@@ -370,10 +387,25 @@ components:
         startsAt: { type: string, format: date-time }
         priceMinor: { $ref: "#/components/schemas/MinorPrice" }
         seatsAvailable: { type: integer, minimum: 0, maximum: 2147483647 }
+        coverPhoto:
+          type: string
+          format: byte
+          nullable: true
+          description: A base64-encoded WebP image up to 512 KiB before encoding. Pass null to remove a cover or omit to keep it.
     Event:
       type: object
       required:
-        [id, code, name, venue, category, startsAt, priceMinor, seatsAvailable]
+        [
+          id,
+          code,
+          name,
+          venue,
+          category,
+          startsAt,
+          priceMinor,
+          seatsAvailable,
+          coverPhotoKey,
+        ]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }
@@ -383,6 +415,7 @@ components:
         startsAt: { type: string, format: date-time }
         priceMinor: { $ref: "#/components/schemas/MinorPrice" }
         seatsAvailable: { type: integer, minimum: 0 }
+        coverPhotoKey: { type: string, format: uuid, nullable: true }
     Booking:
       type: object
       required:

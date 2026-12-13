@@ -37,6 +37,8 @@ model Event {
   startsAt       DateTime  @db.Timestamptz(3)
   priceMinor     Int
   seatsAvailable Int
+  coverPhotoKey  String?   @unique @db.Uuid
+  coverPhoto     Bytes?
   deletedAt      DateTime? @db.Timestamptz(3)
   createdAt      DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt      DateTime  @updatedAt @db.Timestamptz(3)

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { ApiError, isDuplicate, read } from "../http.js";
 import { requireAdmin } from "./auth.js";
 import { renderCalendarEvent } from "./event-calendar.js";
+import { coverFields, coverPhotoInput } from "./event-cover.js";
 import {
   ensureStockCapacity,
   MAX_INVENTORY,
@@ -32,6 +33,7 @@ const eventInput = z.strictObject({
   startsAt: timestamp,
   priceMinor: quantity,
   seatsAvailable: quantity,
+  coverPhoto: coverPhotoInput,
 });
 const changes = eventInput
   .partial()
@@ -157,7 +159,8 @@ export function eventRoutes(db: PrismaClient, clock: Clock) {
   });
 
   router.post("/", requireAdmin, async (req, res) => {
-    const data = read(eventInput, req.body);
+    const { coverPhoto, ...fields } = read(eventInput, req.body);
+    const data = { ...fields, ...coverFields(coverPhoto) };
     try {
       res
         .status(201)
@@ -169,7 +172,8 @@ export function eventRoutes(db: PrismaClient, clock: Clock) {
 
   router.put("/:id", requireAdmin, async (req, res) => {
     const id = read(z.uuid(), req.params.id);
-    const data = read(changes, req.body);
+    const { coverPhoto, ...fields } = read(changes, req.body);
+    const data = { ...fields, ...coverFields(coverPhoto) };
     try {
       res.json(
         await withEvent(db, id, async (tx) => {
@@ -208,6 +212,7 @@ export function eventRoutes(db: PrismaClient, clock: Clock) {
       return tx.event.update({
         where: { id },
         data: { deletedAt: now },
+        select: { id: true },
       });
     });
     res.status(204).end();

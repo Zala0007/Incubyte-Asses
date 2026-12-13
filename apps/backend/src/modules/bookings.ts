@@ -46,6 +46,7 @@ function book(
     await tx.event.update({
       where: { id: eventId },
       data: { seatsAvailable: { decrement: tickets } },
+      select: { id: true },
     });
     return tx.booking.create({
       data: {

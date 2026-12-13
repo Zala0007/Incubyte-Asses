@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Check } from "lucide-react";
 import { Link } from "react-router-dom";
+import { EventCover } from "../components/EventCover";
 import { ErrorNotice, Modal } from "../components/ui";
 import { errorText } from "../lib/api";
-import { artwork, timeLabel } from "../lib/format";
+import { timeLabel } from "../lib/format";
 import { useSession } from "../lib/session";
 import type { Booking, TicketEvent } from "../types";
 import { BookingForm } from "./BookingForm";
@@ -55,7 +56,7 @@ export function BookingDialog({
   return (
     <Modal title="Book tickets" close={close} busy={booking.isPending}>
       <div className="modal-event">
-        <img src={artwork(event.category)} alt="" />
+        <EventCover event={event} />
         <div>
           <strong>{event.name}</strong>
           <p>{timeLabel(event.startsAt)}</p>

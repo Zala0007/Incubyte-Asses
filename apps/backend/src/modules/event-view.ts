@@ -7,4 +7,5 @@ export const eventFields = {
   startsAt: true,
   priceMinor: true,
   seatsAvailable: true,
+  coverPhotoKey: true,
 } as const;

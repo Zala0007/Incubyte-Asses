@@ -10,9 +10,10 @@ import {
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
+import { EventCover } from "../components/EventCover";
 import { Empty, ErrorNotice, Loading } from "../components/ui";
 import { errorText } from "../lib/api";
-import { artwork, money, parseRupees, timeLabel } from "../lib/format";
+import { money, parseRupees, timeLabel } from "../lib/format";
 import { useSession } from "../lib/session";
 import type { Booking, TicketEvent } from "../types";
 import { BookingConfirmation, BookingDialog } from "./BookingDialog";
@@ -29,7 +30,7 @@ function EventCard({
   return (
     <article className="event-card">
       <div className="event-art">
-        <img src={artwork(event.category)} alt="" loading="lazy" />
+        <EventCover event={event} loading="lazy" />
         <span className="category-label">{event.category}</span>
       </div>
       <div className="event-body">

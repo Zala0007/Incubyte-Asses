@@ -19,6 +19,7 @@ export interface TicketEvent {
   startsAt: string;
   priceMinor: number;
   seatsAvailable: number;
+  coverPhotoKey?: string | null;
 }
 
 export interface Booking {

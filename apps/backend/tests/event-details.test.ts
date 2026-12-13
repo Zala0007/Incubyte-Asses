@@ -52,6 +52,7 @@ it.each([
         startsAt: row.startsAt.toISOString(),
         priceMinor: row.priceMinor,
         seatsAvailable: seats,
+        coverPhotoKey: null,
       },
       bookingState: state,
       relatedEvents: [],

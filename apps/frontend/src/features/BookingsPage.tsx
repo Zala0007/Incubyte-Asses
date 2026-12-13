@@ -2,9 +2,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, CalendarDays, MapPin, Ticket } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { EventCover } from "../components/EventCover";
 import { Empty, ErrorNotice, Loading, Modal } from "../components/ui";
 import { errorText } from "../lib/api";
-import { artwork, dateLabel, money, timeLabel } from "../lib/format";
+import { dateLabel, money, timeLabel } from "../lib/format";
 import { useSession } from "../lib/session";
 import type { Booking } from "../types";
 import { TicketDialog } from "./TicketDialog";
@@ -68,7 +69,7 @@ export function BookingsPage() {
             Date.parse(booking.event.startsAt) > Date.now();
           return (
             <article className="booking-card" key={booking.id}>
-              <img src={artwork(booking.event.category)} alt="" />
+              <EventCover event={booking.event} />
               <div className="booking-info">
                 <span className={"status " + booking.status.toLowerCase()}>
                   {booking.status === "CONFIRMED" ? "Confirmed" : "Cancelled"}
