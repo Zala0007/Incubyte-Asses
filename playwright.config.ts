@@ -19,7 +19,7 @@ export default defineConfig({
     {
       command:
         "node --env-file-if-exists=.env --import tsx apps/backend/src/server.ts",
-      url: "http://127.0.0.1:" + (process.env.PORT ?? "3000") + "/api/events",
+      url: "http://127.0.0.1:" + (process.env.PORT ?? "3000") + "/health/ready",
       reuseExistingServer: !process.env.CI,
     },
     {

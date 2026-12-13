@@ -14,6 +14,7 @@ export interface AppOptions {
   jwtSecret: string;
   clock?: () => Date;
   webOrigin?: string;
+  trustProxyHops?: number;
 }
 
 const handleError: ErrorRequestHandler = (error, _req, res, next) => {
@@ -56,11 +57,22 @@ export function createApp({
   db,
   jwtSecret,
   webOrigin,
+  trustProxyHops = 0,
   clock = () => new Date(),
 }: AppOptions) {
   const app = express();
+  if (trustProxyHops > 0) app.set("trust proxy", trustProxyHops);
   app.use(helmet());
   app.use(cors({ origin: webOrigin ?? "http://127.0.0.1:5173" }));
+  app.get("/health/ready", async (_req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+      await db.$queryRaw`SELECT 1`;
+      res.json({ status: "ready" });
+    } catch {
+      res.status(503).json({ status: "unavailable" });
+    }
+  });
   app.use(express.json({ limit: "16kb" }));
   app.use("/api", (_req, res, next) => {
     res.set("Cache-Control", "no-store");

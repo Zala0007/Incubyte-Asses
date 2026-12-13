@@ -8,6 +8,7 @@ const config = z
     JWT_SECRET: z.string().min(32),
     WEB_ORIGIN: z.url().default("http://127.0.0.1:5173"),
     PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
   })
   .parse(process.env);
 
@@ -17,6 +18,7 @@ const app = createApp({
   db,
   jwtSecret: config.JWT_SECRET,
   webOrigin: config.WEB_ORIGIN,
+  trustProxyHops: config.TRUST_PROXY_HOPS,
 });
 const server = app.listen(config.PORT, () =>
   console.log("Frontrow API listening on port " + config.PORT),

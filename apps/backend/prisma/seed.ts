@@ -82,17 +82,21 @@ try {
   });
   if (admin.role !== "ADMIN")
     throw new Error("ADMIN_EMAIL is already in use by a customer.");
-  for (const { days, ...event } of events) {
-    const startsAt = new Date();
-    startsAt.setUTCDate(startsAt.getUTCDate() + days);
-    startsAt.setUTCHours(13, 30, 0, 0);
-    await db.event.upsert({
-      where: { code: event.code },
-      create: { ...event, startsAt },
-      update: {},
-    });
+  if (process.argv.includes("--admin-only")) {
+    console.log("Administrator is ready.");
+  } else {
+    for (const { days, ...event } of events) {
+      const startsAt = new Date();
+      startsAt.setUTCDate(startsAt.getUTCDate() + days);
+      startsAt.setUTCHours(13, 30, 0, 0);
+      await db.event.upsert({
+        where: { code: event.code },
+        create: { ...event, startsAt },
+        update: {},
+      });
+    }
+    console.log("Administrator and sample events are ready.");
   }
-  console.log("Administrator and sample events are ready.");
 } finally {
   await db.$disconnect();
 }
