@@ -14,6 +14,59 @@ const event = {
 };
 
 describe("event catalogue and management", () => {
+  it("rejects new events that have already started instead of reporting them as published", async () => {
+    const admin = header((await account("ADMIN")).token);
+    for (const date of [new Date(now.getTime() - 60_000), now]) {
+      const result = await api
+        .post("/api/events")
+        .set(admin)
+        .send({ ...event, startsAt: date.toISOString() })
+        .expect(400);
+      expect(result.body.error.code).toBe("EVENT_START_IN_PAST");
+    }
+    expect(await db.event.count()).toBe(0);
+  });
+
+  it("lets administrators recover started events while customers only see upcoming events", async () => {
+    const admin = header((await account("ADMIN")).token);
+    const customer = header((await account()).token);
+    await db.event.createMany({
+      data: [
+        { ...event, code: "RECOVER", startsAt: now, createdAt: now },
+        {
+          ...event,
+          code: "UPCOMING",
+          startsAt: future,
+          createdAt: new Date(now.getTime() + 1_000),
+        },
+        { ...event, code: "DELETED", startsAt: future, deletedAt: now },
+      ],
+    });
+    await api.get("/api/admin/events").expect(401);
+    await api.get("/api/admin/events").set(customer).expect(403);
+    const manage = await api.get("/api/admin/events").set(admin).expect(200);
+    expect(manage.body.map((row: { code: string }) => row.code)).toEqual([
+      "UPCOMING",
+      "RECOVER",
+    ]);
+    const catalogue = await api.get("/api/events").set(customer).expect(200);
+    expect(catalogue.body.map((row: { code: string }) => row.code)).toEqual([
+      "UPCOMING",
+    ]);
+    const { id } = manage.body[1];
+    await api
+      .put("/api/events/" + id)
+      .set(admin)
+      .send({ startsAt: future.toISOString() })
+      .expect(200);
+    const updated = await api.get("/api/events").set(customer).expect(200);
+    expect(updated.body).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id, code: "RECOVER" }),
+      ]),
+    );
+  });
+
   it("publishes an uploaded cover on the catalogue and event details", async () => {
     const auth = header((await account("ADMIN")).token);
     const photo = await readFile("apps/frontend/public/images/concert.webp");

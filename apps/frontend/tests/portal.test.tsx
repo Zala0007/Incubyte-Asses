@@ -278,3 +278,27 @@ it("keeps the administrator's form open when a seat update fails", async () => {
     seats: 3,
   });
 });
+
+it("shows a previously started event in Manage and labels its status", async () => {
+  const admin: Session = {
+    ...session,
+    user: { ...session.user, role: "ADMIN" },
+  };
+  const started = {
+    ...event,
+    id: "started",
+    name: "Recover earlier event",
+    startsAt: "2000-01-01T12:00:00Z",
+  };
+  openPortal(
+    "/admin",
+    (url) =>
+      json(url.pathname === "/api/admin/events" ? [event, started] : [event]),
+    admin,
+  );
+  const row = await screen.findByRole("row", { name: /Recover earlier event/ });
+  expect(within(row).getByText("Started", { exact: true })).toBeTruthy();
+  expect(
+    within(row).getByRole("button", { name: "Edit Recover earlier event" }),
+  ).toBeTruthy();
+});
