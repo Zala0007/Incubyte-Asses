@@ -2,7 +2,11 @@
 
 Frontrow takes live events from discovery to admission. Customers browse events, reserve seats, and get a QR ticket. Administrators publish events, manage inventory, and use **Frontrow Gate** to admit booking groups and track attendance.
 
-[Open the live application](https://frontrow-zqy9.onrender.com) · [25-page screenshot walkthrough](docs/frontrow-walkthrough.pdf) · [Latest successful CI run](https://github.com/Zala0007/Incubyte-Asses/actions/runs/49121015157)
+[Open the live application](https://frontrow-zqy9.onrender.com) · [Watch the product demo](https://youtu.be/qokb31wBlGg) · [Project walkthrough PDF](https://drive.google.com/file/d/1wHe-rQ4ktqv1-DvY3OMNSKQcAAn7p6zU/view?usp=drive_link) · [Latest successful CI run](https://github.com/Zala0007/Incubyte-Asses/actions/runs/49121015157)
+
+## Demo access
+
+Register on the live site to try the customer experience. Reviewers can request a demo administrator account from the maintainer. The product video and screenshot walkthrough demonstrate Manage, Analytics, and Gate.
 
 ![Frontrow Discover shows a featured event, search and filters, and the upcoming event catalogue](docs/screenshots/catalogue.png)
 
