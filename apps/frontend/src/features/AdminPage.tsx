@@ -23,13 +23,13 @@ const titles = {
 export function AdminPage() {
   const { call, session } = useSession();
   const cache = useQueryClient();
-  const key = ["events", session?.user.id];
+  const key = ["admin-events", session?.user.id];
   const [action, setAction] = useState<Action | null>(null);
   const [inputError, setInputError] = useState("");
   const [notice, setNotice] = useState("");
-  const catalogue = useQuery({
+  const events = useQuery({
     queryKey: key,
-    queryFn: ({ signal }) => call<TicketEvent[]>("/events", { signal }),
+    queryFn: ({ signal }) => call<TicketEvent[]>("/admin/events", { signal }),
   });
 
   const save = useMutation({
@@ -67,6 +67,9 @@ export function AdminPage() {
         }[action.mode],
       );
       void cache.invalidateQueries({ queryKey: key });
+      void cache.invalidateQueries({
+        queryKey: ["events", session?.user.id],
+      });
       void cache.invalidateQueries({
         queryKey: ["bookings", session?.user.id],
       });
@@ -125,6 +128,10 @@ export function AdminPage() {
   }
 
   const current = action && "event" in action ? action.event : undefined;
+  const earliestStart =
+    action?.mode === "create"
+      ? toLocalDateTime(new Date(Date.now() + 60_000).toISOString())
+      : undefined;
   return (
     <main className="page-shell inner-page">
       <header className="page-intro intro-actions">
@@ -149,21 +156,21 @@ export function AdminPage() {
           {notice}
         </div>
       )}
-      {catalogue.isPending && <Loading>Loading events…</Loading>}
-      {catalogue.isError && (
+      {events.isPending && <Loading>Loading events…</Loading>}
+      {events.isError && (
         <ErrorNotice>
-          {errorText(catalogue.error)}{" "}
-          <button type="button" onClick={() => void catalogue.refetch()}>
+          {errorText(events.error)}{" "}
+          <button type="button" onClick={() => void events.refetch()}>
             Try again
           </button>
         </ErrorNotice>
       )}
-      {catalogue.data?.length === 0 && (
-        <Empty title="No upcoming events">
+      {events.data?.length === 0 && (
+        <Empty title="No events yet">
           Use Add event to publish the first one.
         </Empty>
       )}
-      {catalogue.data && catalogue.data.length > 0 && (
+      {events.data && events.data.length > 0 && (
         <div className="admin-table-wrap">
           <table className="admin-table">
             <thead>
@@ -176,47 +183,63 @@ export function AdminPage() {
               </tr>
             </thead>
             <tbody>
-              {catalogue.data.map((event) => (
-                <tr key={event.id}>
-                  <td>
-                    <strong>{event.name}</strong>
-                    <small>
-                      {event.code} · {event.category}
-                    </small>
-                  </td>
-                  <td>{timeLabel(event.startsAt)}</td>
-                  <td>{money(event.priceMinor)}</td>
-                  <td>{event.seatsAvailable}</td>
-                  <td>
-                    <div className="table-actions">
-                      <button
-                        className="icon-button"
-                        aria-label={"Edit " + event.name}
-                        title="Edit event"
-                        onClick={() => open({ mode: "edit", event })}
-                      >
-                        <Pencil size={17} />
-                      </button>
-                      <button
-                        className="icon-button"
-                        aria-label={"Add seats to " + event.name}
-                        title="Add seats"
-                        onClick={() => open({ mode: "seats", event })}
-                      >
-                        <UsersRound size={18} />
-                      </button>
-                      <button
-                        className="icon-button danger-text"
-                        aria-label={"Delete " + event.name}
-                        title="Delete event"
-                        onClick={() => open({ mode: "delete", event })}
-                      >
-                        <Trash2 size={17} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+              {events.data.map((event) => {
+                const started = Date.parse(event.startsAt) <= Date.now();
+                return (
+                  <tr key={event.id}>
+                    <td>
+                      <strong>{event.name}</strong>
+                      <small>
+                        {event.code} · {event.category}
+                      </small>
+                    </td>
+                    <td>
+                      <div className="admin-event-start">
+                        <time dateTime={event.startsAt}>
+                          {timeLabel(event.startsAt)}
+                        </time>
+                        <span
+                          className={
+                            started ? "status started" : "status confirmed"
+                          }
+                        >
+                          {started ? "Started" : "Upcoming"}
+                        </span>
+                      </div>
+                    </td>
+                    <td>{money(event.priceMinor)}</td>
+                    <td>{event.seatsAvailable}</td>
+                    <td>
+                      <div className="table-actions">
+                        <button
+                          className="icon-button"
+                          aria-label={"Edit " + event.name}
+                          title="Edit event"
+                          onClick={() => open({ mode: "edit", event })}
+                        >
+                          <Pencil size={17} />
+                        </button>
+                        <button
+                          className="icon-button"
+                          aria-label={"Add seats to " + event.name}
+                          title="Add seats"
+                          onClick={() => open({ mode: "seats", event })}
+                        >
+                          <UsersRound size={18} />
+                        </button>
+                        <button
+                          className="icon-button danger-text"
+                          aria-label={"Delete " + event.name}
+                          title="Delete event"
+                          onClick={() => open({ mode: "delete", event })}
+                        >
+                          <Trash2 size={17} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -329,10 +352,19 @@ export function AdminPage() {
                       name="startsAt"
                       type="datetime-local"
                       required
+                      min={earliestStart}
+                      aria-describedby={
+                        earliestStart ? "event-start-help" : undefined
+                      }
                       defaultValue={
                         current && toLocalDateTime(current.startsAt)
                       }
                     />
+                    {earliestStart && (
+                      <small id="event-start-help">
+                        Choose a future date and time to publish in Discover.
+                      </small>
+                    )}
                   </label>
                   <label>
                     Ticket price (₹)

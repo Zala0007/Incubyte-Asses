@@ -44,7 +44,7 @@ The npm workspace contains a React, Tailwind and Vite SPA and a strict TypeScrip
 - [Feature verification](docs/requirements.md) maps product requirements to automated checks.
 - [Test report](docs/test-report.md) records actual test results and coverage.
 
-The admin console lists upcoming events. Administrators can update or remove earlier events by ID through the API. Frontrow records ticket reservations without processing payments.
+Manage lists both upcoming and started events so administrators can find and reschedule earlier events. Discover shows upcoming events. Frontrow records ticket reservations without processing payments.
 
 Confirmed bookings have owner-only PDF downloads. Cancelled bookings remain in history and can no longer generate a PDF. Shared event links take visitors back to the event after sign-in.
 

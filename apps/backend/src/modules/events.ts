@@ -87,6 +87,20 @@ async function visibleEvent(db: PrismaClient, id: string) {
   return event;
 }
 
+export function adminEventRoutes(db: PrismaClient) {
+  const router = Router();
+  router.get("/", requireAdmin, async (_req, res) => {
+    res.json(
+      await db.event.findMany({
+        where: { deletedAt: null },
+        select: eventFields,
+        orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+      }),
+    );
+  });
+  return router;
+}
+
 export function eventRoutes(db: PrismaClient, clock: Clock) {
   const router = Router();
 
@@ -160,6 +174,13 @@ export function eventRoutes(db: PrismaClient, clock: Clock) {
 
   router.post("/", requireAdmin, async (req, res) => {
     const { coverPhoto, ...fields } = read(eventInput, req.body);
+    if (fields.startsAt <= clock()) {
+      throw new ApiError(
+        400,
+        "EVENT_START_IN_PAST",
+        "Choose a start date and time in the future to publish this event.",
+      );
+    }
     const data = { ...fields, ...coverFields(coverPhoto) };
     try {
       res

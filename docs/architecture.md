@@ -14,7 +14,7 @@ A React and Tailwind SPA uses Vite for the development proxy and TanStack Query 
 
 Every operation that changes an existing event’s seats, price, start time or deletion marker acquires a PostgreSQL row lock on that event. Booking checks the clock and stock after locking the row, decrements seats and records the booking in one transaction. Cancellation acquires the same lock, rereads the booking status, and restores seats in the transaction that marks it cancelled. If a write fails, both changes roll back. Different event rows can be updated independently.
 
-An event can be deleted if it has started or has no confirmed bookings. Deletion sets a timestamp and retains the event row and code for booking history. Booking totals and the unit price are snapshots. Displayed event details, such as the venue, reflect subsequent edits. API clients can update availability as an absolute count using PUT or increment it using add-seats. The portal uses the dedicated Add seats form for inventory edits. Admins can add seats to past events by ID through the API, and customer booking remains limited to future events. The admin portal currently lists upcoming events.
+An event can be deleted if it has started or has no confirmed bookings. Deletion sets a timestamp and retains the event row and code for booking history. Booking totals and the unit price are snapshots. Displayed event details, such as the venue, reflect subsequent edits. API clients can update availability as an absolute count using PUT or increment it using add-seats. The portal uses the dedicated Add seats form for inventory edits. Manage includes both upcoming and started events. New events require a future start time, and the customer catalogue lists upcoming events.
 
 ## Exact money and dates
 

@@ -937,9 +937,15 @@ p {
   background: #e8f3e9;
   color: #235432;
 }
-.status.cancelled {
+.status.cancelled,
+.status.started {
   background: #f1ebe4;
   color: #604c3b;
+}
+.admin-event-start {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
 }
 
 .admin-table-wrap {

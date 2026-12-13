@@ -129,6 +129,7 @@ test("administrator manages events and sees a confirmed booking in analytics", a
   await page.getByRole("button", { name: "Save event" }).click();
   const row = page.getByRole("row").filter({ hasText: eventName });
   await expect(row.getByRole("cell", { name: "2", exact: true })).toBeVisible();
+  await expect(row.getByText("Upcoming", { exact: true })).toBeVisible();
 
   await row.getByRole("button", { name: "Edit " + eventName }).click();
   await page.getByLabel("Ticket price (₹)").fill("249.50");
@@ -317,6 +318,13 @@ test("a customer ticket admits its group exactly once at Gate Management", async
     ).ok(),
   ).toBeTruthy();
   try {
+    await page.getByRole("link", { name: "Manage", exact: true }).click();
+    await expect(
+      page
+        .getByRole("row")
+        .filter({ hasText: eventName })
+        .getByText("Started", { exact: true }),
+    ).toBeVisible();
     await page
       .getByRole("link", { name: "Gate Management", exact: true })
       .click();
