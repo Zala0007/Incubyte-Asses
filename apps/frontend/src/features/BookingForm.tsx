@@ -55,12 +55,22 @@ export function BookingForm({ event, pending, onBook }: BookingFormProps) {
         </div>
       </div>
       <div className="booking-total">
-        <span>Total</span>
-        <strong>{money(total)}</strong>
+        <div>
+          <strong>Booking total</strong>
+          <p>
+            {tickets} × {money(event.priceMinor)}
+          </p>
+        </div>
+        <output aria-label="Booking total" aria-live="polite">
+          {money(total)}
+        </output>
       </div>
       <button className="button primary full" disabled={pending || tickets < 1}>
         {pending ? "Confirming…" : "Confirm booking"}
       </button>
+      <p className="booking-help">
+        {event.seatsAvailable} seats available · No online payment is collected.
+      </p>
     </form>
   );
 }

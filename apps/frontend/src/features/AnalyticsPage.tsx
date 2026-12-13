@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
-import { Link } from "react-router-dom";
+import { AdminNavigation } from "../components/AdminNavigation";
 import {
   AttendanceOverview,
   RecentAdmissions,
@@ -171,10 +170,8 @@ export function AnalyticsPage() {
           <h1>Booking analytics</h1>
           <p>Booking activity and ticket availability across your events.</p>
         </div>
-        <Link className="button outline" to="/admin">
-          <ArrowLeft size={17} aria-hidden /> Manage events
-        </Link>
       </header>
+      <AdminNavigation />
       {query.isPending && <Loading>Loading analytics…</Loading>}
       {query.isError && (
         <ErrorNotice>

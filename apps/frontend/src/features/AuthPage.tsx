@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarDays, MapPin } from "lucide-react";
+import { ArrowRight, Compass, Eye, EyeOff, TicketCheck } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { Brand, ErrorNotice } from "../components/ui";
@@ -12,6 +12,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
   const register = mode === "register";
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [passwordVisible, setPasswordVisible] = useState(false);
 
   if (session) {
     const target: unknown = state?.returnTo;
@@ -84,20 +85,38 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
                 maxLength={254}
               />
             </label>
-            <label>
-              Password
-              <input
-                name="password"
-                type="password"
-                autoComplete={register ? "new-password" : "current-password"}
-                placeholder={
-                  register ? "At least 8 characters" : "Your password"
-                }
-                minLength={8}
-                maxLength={72}
-                required
-              />
-            </label>
+            <div className="password-field">
+              <label htmlFor="auth-password">Password</label>
+              <div>
+                <input
+                  id="auth-password"
+                  name="password"
+                  type={passwordVisible ? "text" : "password"}
+                  autoComplete={register ? "new-password" : "current-password"}
+                  aria-describedby={register ? "password-help" : undefined}
+                  minLength={8}
+                  maxLength={72}
+                  required
+                />
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label={
+                    passwordVisible ? "Hide password" : "Show password"
+                  }
+                  onClick={() => setPasswordVisible((visible) => !visible)}
+                >
+                  {passwordVisible ? (
+                    <EyeOff size={19} aria-hidden />
+                  ) : (
+                    <Eye size={19} aria-hidden />
+                  )}
+                </button>
+              </div>
+              {register && (
+                <small id="password-help">Use at least 8 characters.</small>
+              )}
+            </div>
             <button className="button primary full" disabled={pending}>
               {pending
                 ? "Please wait…"
@@ -128,10 +147,16 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
             <br />
             start here.
           </h2>
-          <p>
-            <CalendarDays size={17} aria-hidden /> Live events{" "}
-            <MapPin size={17} aria-hidden /> Local venues
-          </p>
+          <ul className="auth-benefits">
+            <li>
+              <Compass size={18} aria-hidden /> Discover events by date,
+              location and price
+            </li>
+            <li>
+              <TicketCheck size={18} aria-hidden /> Keep QR tickets and
+              printable PDFs together
+            </li>
+          </ul>
         </div>
       </aside>
     </main>

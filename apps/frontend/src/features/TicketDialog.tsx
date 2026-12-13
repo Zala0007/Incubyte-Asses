@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Download } from "lucide-react";
+import { Download, Ticket } from "lucide-react";
+import { EventCover } from "../components/EventCover";
 import { ErrorNotice, Loading, Modal } from "../components/ui";
 import { errorText } from "../lib/api";
 import { saveDownload } from "../lib/download";
@@ -20,9 +21,11 @@ interface DigitalTicket {
 
 export function TicketDialog({
   bookingId,
+  event,
   close,
 }: {
   bookingId: string;
+  event?: TicketEvent;
   close: () => void;
 }) {
   const { call, session } = useSession();
@@ -49,10 +52,16 @@ export function TicketDialog({
         <>
           <div className="digital-ticket">
             <header className="digital-ticket-header">
-              <h3>{data.event.name}</h3>
-              <span className="status confirmed">
-                {data.admission ? "Admission recorded" : "Ready for entry"}
-              </span>
+              <div>
+                <span className="digital-ticket-brand">
+                  <Ticket size={15} aria-hidden /> frontrow.
+                </span>
+                <h3>{data.event.name}</h3>
+                <span className="status confirmed">
+                  {data.admission ? "Admission recorded" : "Ready for entry"}
+                </span>
+              </div>
+              {event && <EventCover event={event} />}
             </header>
             <dl className="digital-ticket-fields">
               <div>

@@ -92,17 +92,21 @@ export async function renderTicketPdf(
     "." +
     (total % 100n).toString().padStart(2, "0");
 
-  doc.roundedRect(38, 38, 519, 94, 14).fill(ink);
+  doc
+    .roundedRect(38, 38, 519, 94, 14)
+    .lineWidth(1)
+    .fillAndStroke("#faf3ed", "#dfd0c4");
+  doc.roundedRect(60, 107, 43, 3, 1.5).fill("#a13024");
   doc
     .font("Helvetica-Bold")
     .fontSize(28)
-    .fillColor("#ffffff")
+    .fillColor(ink)
     .text("Frontrow", 60, 57);
   doc
     .font("Helvetica")
-    .fontSize(12)
-    .fillColor("#c8e4dd")
-    .text("DIGITAL EVENT TICKET", 62, 95);
+    .fontSize(11)
+    .fillColor(muted)
+    .text("DIGITAL EVENT TICKET", 62, 91);
   doc.roundedRect(439, 64, 96, 24, 12).fill("#d9f3e9");
   doc
     .font("Helvetica-Bold")

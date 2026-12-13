@@ -5,6 +5,7 @@ import { BrowserRouter } from "react-router-dom";
 import { AppRoutes } from "./App";
 import { SessionProvider } from "./lib/session";
 import "./styles.css";
+import "./presentation.css";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false, staleTime: 15_000 } },

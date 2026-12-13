@@ -16,6 +16,7 @@ export function BookingConfirmation({ booking }: { booking: Booking }) {
       <span>
         <strong>Booking confirmed.</strong> {booking.tickets}{" "}
         {booking.tickets === 1 ? "ticket" : "tickets"} for {booking.event.name}.
+        <small>Your QR ticket and PDF are ready in My bookings.</small>
       </span>
       <Link to="/bookings">
         View booking <ArrowRight size={15} aria-hidden />

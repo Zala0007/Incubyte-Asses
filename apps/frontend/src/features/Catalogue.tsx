@@ -6,12 +6,12 @@ import {
   MapPin,
   Search,
   SlidersHorizontal,
-  Ticket,
+  TicketCheck,
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { EventCover } from "../components/EventCover";
-import { Empty, ErrorNotice, Loading } from "../components/ui";
+import { Empty, ErrorNotice } from "../components/ui";
 import { errorText } from "../lib/api";
 import { money, parseRupees, timeLabel } from "../lib/format";
 import { useSession } from "../lib/session";
@@ -97,7 +97,7 @@ export function Catalogue() {
   const results = filters ? search : events;
   const featured = events.data?.find(
     (event) =>
-      event.seatsAvailable > 0 && event.category.toLowerCase() === "concert",
+      event.seatsAvailable > 0 && Date.parse(event.startsAt) > Date.now(),
   );
   const categories = [
     ...new Set(events.data?.map(({ category }) => category)),
@@ -142,36 +142,43 @@ export function Catalogue() {
 
   return (
     <main className="page-shell">
-      <section className="hero">
+      <section className="hero discovery-hero">
         <div className="hero-content">
           <h1>
             Good nights
             <br />
             start here<span>.</span>
           </h1>
-          <p>Find your next favourite live event.</p>
+          <p>
+            Find a live event, reserve seats, and keep your tickets in one
+            place.
+          </p>
           <a className="button light" href="#events">
             Explore events <ArrowDown size={17} aria-hidden />
           </a>
         </div>
         {featured && (
-          <button
-            className="featured-event"
-            onClick={() => openBooking(featured)}
-          >
-            <span className="featured-icon">
-              <Ticket size={19} aria-hidden />
-            </span>
-            <span>
-              <small>Featured event</small>
+          <aside className="hero-event" aria-label="Featured event">
+            <EventCover event={featured} />
+            <div className="hero-event-copy">
+              <span className="hero-event-category">
+                {featured.category} ·{" "}
+                {featured.priceMinor ? money(featured.priceMinor) : "Free"}
+              </span>
               <strong>{featured.name}</strong>
-            </span>
-            <ArrowRight size={17} aria-hidden />
-          </button>
+              <time dateTime={featured.startsAt}>
+                {timeLabel(featured.startsAt)}
+              </time>
+              <Link to={"/events/" + featured.id}>
+                View featured event <ArrowRight size={16} aria-hidden />
+              </Link>
+            </div>
+          </aside>
         )}
       </section>
 
       <form
+        id="event-filters"
         className="filter-box"
         onSubmit={applyFilters}
         onReset={() => {
@@ -245,12 +252,23 @@ export function Catalogue() {
       <section id="events" className="catalogue" aria-labelledby="events-title">
         <div className="section-heading">
           <h2 id="events-title">Upcoming events</h2>
-          {results.data && (
-            <span role="status" className="results-count">
-              {results.data.length}{" "}
-              {results.data.length === 1 ? "event" : "events"}
-            </span>
-          )}
+          <div className="results-actions">
+            {results.data && (
+              <span role="status" className="results-count">
+                {results.data.length}{" "}
+                {results.data.length === 1 ? "event" : "events"}
+              </span>
+            )}
+            {filters && (
+              <button
+                className="button text-button"
+                type="reset"
+                form="event-filters"
+              >
+                Reset search
+              </button>
+            )}
+          </div>
         </div>
         {categories.length > 0 && (
           <div className="categories" aria-label="Event categories">
@@ -268,7 +286,20 @@ export function Catalogue() {
           </div>
         )}
         {confirmation && <BookingConfirmation booking={confirmation} />}
-        {results.isPending && <Loading>Loading events…</Loading>}
+        {results.isPending && (
+          <div className="catalogue-loading" role="status">
+            <p>Loading events…</p>
+            <div className="event-grid" aria-hidden="true">
+              {["first", "second", "third"].map((item) => (
+                <div className="event-skeleton" key={item}>
+                  <span />
+                  <span />
+                  <span />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
         {results.isError && (
           <ErrorNotice>
             {errorText(results.error)}{" "}
@@ -295,6 +326,20 @@ export function Catalogue() {
             ))}
           </div>
         )}
+      </section>
+      <section className="wallet-shortcut" aria-label="Ticket wallet">
+        <div>
+          <TicketCheck size={24} aria-hidden />
+          <p>
+            <strong>Taking a ticket to the gate?</strong>{" "}
+            <span>
+              Find your booking reference, QR code and PDF in My bookings.
+            </span>
+          </p>
+        </div>
+        <Link className="button outline" to="/bookings">
+          Open ticket wallet <ArrowRight size={16} aria-hidden />
+        </Link>
       </section>
 
       {activeEvent && (

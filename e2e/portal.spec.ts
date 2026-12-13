@@ -8,7 +8,9 @@ async function register(page: Page) {
   await page.goto("/register");
   await page.getByLabel("Full name").fill("Anika Joshi");
   await page.getByLabel("Email address").fill(email);
-  await page.getByLabel("Password").fill("e2e-testing-password");
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("e2e-testing-password");
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(
     page.getByRole("heading", { name: "Upcoming events" }),
@@ -76,7 +78,8 @@ test("customer filters the catalogue, books two seats and cancels", async ({
   );
   const pdf = await readFile(await download.path());
   expect(pdf.subarray(0, 5).toString("ascii")).toBe("%PDF-");
-  await ticket.getByRole("button", { name: "Close dialog" }).click();
+  await page.keyboard.press("Escape");
+  await expect(ticket).toHaveCount(0);
   await page
     .getByRole("button", { name: "Cancel booking", exact: true })
     .click();
@@ -101,13 +104,23 @@ test("administrator manages events and sees a confirmed booking in analytics", a
     );
   await page.goto("/login");
   await page.getByLabel("Email address").fill(email);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("link", { name: "Manage", exact: true }).click();
   await expect(
     page.getByRole("cell", { name: /^After Hours Festival AFTER-HOURS/ }),
   ).toBeVisible();
   await capture(page, "admin");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const managementWidth = await page
+    .locator(".admin-table-wrap")
+    .evaluate((list) => list.scrollWidth - list.clientWidth);
+  expect(managementWidth).toBe(0);
+  await expect(
+    page.getByRole("button", { name: "Edit After Hours Festival" }),
+  ).toBeVisible();
+  await capture(page, "admin-mobile", true);
+  await page.setViewportSize({ width: 1440, height: 1040 });
   await page.getByRole("button", { name: "Add event", exact: true }).click();
   const eventName = "Craft Night " + randomUUID().slice(0, 6);
   const start = new Date();
@@ -126,6 +139,7 @@ test("administrator manages events and sees a confirmed booking in analytics", a
   await page
     .getByLabel("Cover photo")
     .setInputFiles("apps/frontend/public/images/concert.webp");
+  await expect(page.getByAltText("Selected cover photo preview")).toBeVisible();
   await page.getByRole("button", { name: "Save event" }).click();
   const row = page.getByRole("row").filter({ hasText: eventName });
   await expect(row.getByRole("cell", { name: "2", exact: true })).toBeVisible();
@@ -219,7 +233,9 @@ test("a shared event link returns after sign-in and downloads a calendar file", 
     page.getByRole("heading", { name: "Welcome back." }),
   ).toBeVisible();
   await page.getByLabel("Email address").fill(email);
-  await page.getByLabel("Password").fill("e2e-testing-password");
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("e2e-testing-password");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(detail).toBeVisible();
   await expect(page).toHaveURL(sharedUrl);
@@ -260,7 +276,7 @@ test("a customer ticket admits its group exactly once at Gate Management", async
   async function signInAdmin() {
     await page.goto("/login");
     await page.getByLabel("Email address").fill(email!);
-    await page.getByLabel("Password").fill(password!);
+    await page.getByLabel("Password", { exact: true }).fill(password!);
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(
       page.getByRole("link", { name: "Manage", exact: true }),

@@ -6,6 +6,7 @@ import {
   CalendarPlus,
   Link2,
   MapPin,
+  Ticket,
 } from "lucide-react";
 import { useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
@@ -59,7 +60,7 @@ function EventDetails({ eventId }: { eventId: string }) {
       ? "STARTED"
       : data?.bookingState;
   return (
-    <main className="page-shell inner-page">
+    <main className="page-shell inner-page event-details-page">
       <Link className="button text-button" to="/">
         <ArrowLeft size={17} aria-hidden /> Discover events
       </Link>
@@ -129,11 +130,15 @@ function EventDetails({ eventId }: { eventId: string }) {
                 className="event-detail-booking"
                 aria-label="Ticket availability"
               >
-                <strong>
+                <div className="reservation-label">
+                  <Ticket size={18} aria-hidden /> General admission
+                </div>
+                <strong className="reservation-price">
                   {data.event.priceMinor
                     ? money(data.event.priceMinor)
                     : "Free"}
                 </strong>
+                <span className="reservation-unit">Per ticket</span>
                 <p>
                   {state === "STARTED"
                     ? "Event already started"
@@ -149,8 +154,11 @@ function EventDetails({ eventId }: { eventId: string }) {
                     setBookingOpen(true);
                   }}
                 >
-                  Book tickets
+                  Book tickets <ArrowRight size={16} aria-hidden />
                 </button>
+                {state === "AVAILABLE" && (
+                  <small>Reserve seats and get your QR ticket and PDF.</small>
+                )}
               </section>
             </div>
           </article>
@@ -166,6 +174,7 @@ function EventDetails({ eventId }: { eventId: string }) {
                 {data.relatedEvents.map((event) => (
                   <li key={event.id}>
                     <Link to={"/events/" + event.id} aria-label={event.name}>
+                      <EventCover event={event} loading="lazy" />
                       <div>
                         <strong>{event.name}</strong>
                         <span>{timeLabel(event.startsAt)}</span>

@@ -266,23 +266,6 @@ p {
   margin-top: 22px;
   padding-inline: 17px;
 }
-.featured-event {
-  position: absolute;
-  bottom: 30px;
-  right: 28px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: #211922e8;
-  border: 1px solid #ffffff48;
-  border-radius: 11px;
-  color: #fff;
-  padding: 10px 14px;
-  text-align: left;
-}
-.featured-event:hover {
-  background: #472b40;
-}
 .featured-icon {
   display: grid;
   place-items: center;
@@ -290,21 +273,6 @@ p {
   height: 34px;
   border-radius: 7px;
   background: #fae3d64d;
-}
-.featured-event small,
-.featured-event strong {
-  display: block;
-}
-.featured-event small {
-  color: #f6cbbd;
-  line-height: 1.35;
-  font-size: 0.72rem;
-}
-.featured-event strong {
-  font-size: 0.88rem;
-}
-.featured-event > svg {
-  margin-left: 7px;
 }
 
 .filter-box {
@@ -1174,17 +1142,6 @@ p {
 .auth-art h2 {
   font-size: clamp(3.6rem, 7.7vw, 8rem);
 }
-.auth-art p {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  color: #f8e3db;
-  margin-top: 17px;
-}
-.auth-art p svg:not(:first-child) {
-  margin-left: 8px;
-}
 .auth-footer {
   color: var(--muted);
   font-size: 0.8rem;
@@ -1252,10 +1209,6 @@ p {
   }
   .hero {
     min-height: 384px;
-  }
-  .featured-event {
-    right: 18px;
-    bottom: 17px;
   }
   .auth-layout {
     grid-template-columns: 1fr;
@@ -1328,16 +1281,6 @@ p {
   }
   .hero-content .button {
     margin-top: 14px;
-  }
-  .featured-event {
-    padding: 6px 9px;
-    gap: 6px;
-  }
-  .featured-event small {
-    font-size: 0.65rem;
-  }
-  .featured-event strong {
-    font-size: 0.76rem;
   }
   .featured-icon {
     height: 29px;

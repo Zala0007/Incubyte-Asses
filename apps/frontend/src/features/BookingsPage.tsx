@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, CalendarDays, MapPin, Ticket } from "lucide-react";
+import { ArrowRight, CalendarDays, MapPin, QrCode, Ticket } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { EventCover } from "../components/EventCover";
@@ -10,6 +10,13 @@ import { useSession } from "../lib/session";
 import type { Booking } from "../types";
 import { TicketDialog } from "./TicketDialog";
 
+const bookingFilters = [
+  "All bookings",
+  "Upcoming",
+  "Past",
+  "Cancelled",
+] as const;
+
 export function BookingsPage() {
   const { call, session } = useSession();
   const cache = useQueryClient();
@@ -17,9 +24,20 @@ export function BookingsPage() {
   const [selected, setSelected] = useState<Booking | null>(null);
   const [ticketId, setTicketId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
+  const [filter, setFilter] =
+    useState<(typeof bookingFilters)[number]>("All bookings");
   const data = useQuery({
     queryKey: key,
     queryFn: ({ signal }) => call<Booking[]>("/bookings/me", { signal }),
+  });
+  const now = Date.now();
+  const visible = data.data?.filter((booking) => {
+    if (filter === "All bookings") return true;
+    if (filter === "Cancelled") return booking.status === "CANCELLED";
+    if (booking.status === "CANCELLED") return false;
+    const past =
+      Boolean(booking.admission) || Date.parse(booking.event.startsAt) <= now;
+    return filter === "Past" ? past : !past;
   });
   const cancel = useMutation({
     mutationFn: (id: string) =>
@@ -37,9 +55,16 @@ export function BookingsPage() {
 
   return (
     <main className="page-shell inner-page">
-      <header className="page-intro">
-        <h1>My bookings</h1>
-        <p>View your tickets and booking history.</p>
+      <header className="page-intro intro-actions wallet-intro">
+        <div>
+          <h1>My bookings</h1>
+          <p>Your reservations, QR tickets and printable PDFs.</p>
+        </div>
+        {Boolean(data.data?.length) && (
+          <Link className="button outline" to="/">
+            Discover events <ArrowRight size={16} aria-hidden />
+          </Link>
+        )}
       </header>
       {notice && (
         <div className="confirmation" role="status">
@@ -62,22 +87,63 @@ export function BookingsPage() {
           </Link>
         </Empty>
       )}
+      {Boolean(data.data?.length) && (
+        <div className="wallet-toolbar">
+          <div className="categories" role="group" aria-label="Filter bookings">
+            {bookingFilters.map((label) => (
+              <button
+                key={label}
+                type="button"
+                className="category-chip"
+                aria-pressed={filter === label}
+                onClick={() => setFilter(label)}
+              >
+                {label === "Cancelled" ? "Cancelled bookings" : label}
+              </button>
+            ))}
+          </div>
+          <span className="results-count" role="status">
+            {visible?.length} {visible?.length === 1 ? "booking" : "bookings"}
+          </span>
+        </div>
+      )}
+      {Boolean(data.data?.length) && visible?.length === 0 && (
+        <Empty title={"No " + filter.toLowerCase() + " bookings"}>
+          <button
+            type="button"
+            className="button outline"
+            onClick={() => setFilter("All bookings")}
+          >
+            Show all bookings
+          </button>
+        </Empty>
+      )}
       <div className="booking-list">
-        {data.data?.map((booking) => {
+        {visible?.map((booking) => {
+          const started = Date.parse(booking.event.startsAt) <= now;
           const canCancel =
-            booking.status === "CONFIRMED" &&
-            !booking.admission &&
-            Date.parse(booking.event.startsAt) > Date.now();
+            booking.status === "CONFIRMED" && !booking.admission && !started;
           return (
             <article className="booking-card" key={booking.id}>
               <EventCover event={booking.event} />
               <div className="booking-info">
-                <span className={"status " + booking.status.toLowerCase()}>
+                <span
+                  className={
+                    "status " +
+                    (started &&
+                    !booking.admission &&
+                    booking.status === "CONFIRMED"
+                      ? "started"
+                      : booking.status.toLowerCase())
+                  }
+                >
                   {booking.status === "CANCELLED"
                     ? "Cancelled"
                     : booking.admission
                       ? "Admission recorded"
-                      : "Ready for entry"}
+                      : started
+                        ? "Past event"
+                        : "Ready for entry"}
                 </span>
                 <h2>{booking.event.name}</h2>
                 <p>
@@ -86,6 +152,10 @@ export function BookingsPage() {
                 </p>
                 <p>
                   <MapPin size={15} aria-hidden /> {booking.event.venue}
+                </p>
+                <p className="wallet-reference">
+                  <span>Booking reference</span>
+                  <code>{booking.id}</code>
                 </p>
               </div>
               <div className="booking-detail">
@@ -106,7 +176,7 @@ export function BookingsPage() {
                       className="button primary"
                       onClick={() => setTicketId(booking.id)}
                     >
-                      View ticket
+                      <QrCode size={17} aria-hidden /> View ticket
                     </button>
                     {canCancel && (
                       <button
@@ -128,7 +198,11 @@ export function BookingsPage() {
         })}
       </div>
       {ticketId && (
-        <TicketDialog bookingId={ticketId} close={() => setTicketId(null)} />
+        <TicketDialog
+          bookingId={ticketId}
+          event={data.data?.find((booking) => booking.id === ticketId)?.event}
+          close={() => setTicketId(null)}
+        />
       )}
       {selected && (
         <Modal

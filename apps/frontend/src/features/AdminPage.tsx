@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Pencil, Plus, Trash2, UsersRound } from "lucide-react";
-import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { ImagePlus, Pencil, Plus, Trash2, UsersRound } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { AdminNavigation } from "../components/AdminNavigation";
 import { EventCover } from "../components/EventCover";
 import { Empty, ErrorNotice, Loading, Modal } from "../components/ui";
 import { errorText } from "../lib/api";
@@ -19,6 +19,56 @@ const titles = {
   delete: "Delete event?",
   seats: "Add seats",
 };
+
+function CoverField({ event }: { event?: TicketEvent }) {
+  const [preview, setPreview] = useState<string>();
+  useEffect(
+    () => () => {
+      if (preview) URL.revokeObjectURL(preview);
+    },
+    [preview],
+  );
+  return (
+    <div className="admin-cover-field">
+      {preview ? (
+        <img
+          className="admin-cover-preview"
+          src={preview}
+          alt="Selected cover photo preview"
+        />
+      ) : (
+        event?.coverPhotoKey && (
+          <EventCover event={event} className="admin-cover-preview" />
+        )
+      )}
+      <label>
+        <span>
+          <ImagePlus size={16} aria-hidden /> Cover photo (optional)
+        </span>
+        <input
+          name="coverPhoto"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          aria-describedby="admin-cover-formats"
+          onChange={(change) => {
+            const photo = change.currentTarget.files?.[0];
+            setPreview(
+              photo?.type.startsWith("image/")
+                ? URL.createObjectURL(photo)
+                : undefined,
+            );
+          }}
+        />
+      </label>
+      <small id="admin-cover-formats">JPEG, PNG or WebP, up to 10 MB.</small>
+      {event?.coverPhotoKey && !preview && (
+        <label className="remove-cover">
+          <input name="removeCover" type="checkbox" /> Remove current photo
+        </label>
+      )}
+    </div>
+  );
+}
 
 export function AdminPage() {
   const { call, session } = useSession();
@@ -140,9 +190,6 @@ export function AdminPage() {
           <p>Publish events and manage ticket availability.</p>
         </div>
         <div className="management-actions">
-          <Link className="button outline" to="/admin/analytics">
-            Booking analytics <ArrowRight size={16} aria-hidden />
-          </Link>
           <button
             className="button primary"
             onClick={() => open({ mode: "create" })}
@@ -151,6 +198,7 @@ export function AdminPage() {
           </button>
         </div>
       </header>
+      <AdminNavigation />
       {notice && (
         <div className="confirmation" role="status">
           {notice}
@@ -172,9 +220,13 @@ export function AdminPage() {
       )}
       {events.data && events.data.length > 0 && (
         <div className="admin-table-wrap">
-          <table className="admin-table">
-            <thead>
-              <tr>
+          <table
+            className="admin-table"
+            role="table"
+            aria-label="Published events"
+          >
+            <thead role="rowgroup">
+              <tr role="row">
                 <th scope="col">Event</th>
                 <th scope="col">Starts</th>
                 <th scope="col">Price</th>
@@ -182,18 +234,21 @@ export function AdminPage() {
                 <th scope="col">Actions</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {events.data.map((event) => {
                 const started = Date.parse(event.startsAt) <= Date.now();
                 return (
-                  <tr key={event.id}>
-                    <td>
-                      <strong>{event.name}</strong>
-                      <small>
-                        {event.code} · {event.category}
-                      </small>
+                  <tr key={event.id} role="row">
+                    <td role="cell" className="admin-event-name">
+                      <EventCover event={event} loading="lazy" />
+                      <div>
+                        <strong>{event.name}</strong>
+                        <small>
+                          {event.code} · {event.category}
+                        </small>
+                      </div>
                     </td>
-                    <td>
+                    <td role="cell" data-label="Starts">
                       <div className="admin-event-start">
                         <time dateTime={event.startsAt}>
                           {timeLabel(event.startsAt)}
@@ -207,9 +262,13 @@ export function AdminPage() {
                         </span>
                       </div>
                     </td>
-                    <td>{money(event.priceMinor)}</td>
-                    <td>{event.seatsAvailable}</td>
-                    <td>
+                    <td role="cell" data-label="Price">
+                      {money(event.priceMinor)}
+                    </td>
+                    <td role="cell" data-label="Available seats">
+                      {event.seatsAvailable}
+                    </td>
+                    <td role="cell" className="admin-event-actions">
                       <div className="table-actions">
                         <button
                           className="icon-button"
@@ -218,6 +277,7 @@ export function AdminPage() {
                           onClick={() => open({ mode: "edit", event })}
                         >
                           <Pencil size={17} />
+                          <span>Edit</span>
                         </button>
                         <button
                           className="icon-button"
@@ -226,6 +286,7 @@ export function AdminPage() {
                           onClick={() => open({ mode: "seats", event })}
                         >
                           <UsersRound size={18} />
+                          <span>Add seats</span>
                         </button>
                         <button
                           className="icon-button danger-text"
@@ -234,6 +295,7 @@ export function AdminPage() {
                           onClick={() => open({ mode: "delete", event })}
                         >
                           <Trash2 size={17} />
+                          <span>Delete</span>
                         </button>
                       </div>
                     </td>
@@ -394,32 +456,7 @@ export function AdminPage() {
                       />
                     </label>
                   )}
-                  <div className="admin-cover-field">
-                    {current?.coverPhotoKey && (
-                      <EventCover
-                        event={current}
-                        className="admin-cover-preview"
-                      />
-                    )}
-                    <label>
-                      Cover photo (optional)
-                      <input
-                        name="coverPhoto"
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        aria-describedby="admin-cover-formats"
-                      />
-                    </label>
-                    <small id="admin-cover-formats">
-                      JPEG, PNG or WebP, up to 10 MB.
-                    </small>
-                    {current?.coverPhotoKey && (
-                      <label className="remove-cover">
-                        <input name="removeCover" type="checkbox" />
-                        Remove current photo
-                      </label>
-                    )}
-                  </div>
+                  <CoverField event={current} />
                 </div>
               )}
               <button className="button primary full" disabled={save.isPending}>

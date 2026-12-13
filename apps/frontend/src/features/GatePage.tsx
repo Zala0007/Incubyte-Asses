@@ -12,7 +12,7 @@ import {
   Ticket,
 } from "lucide-react";
 import { useDeferredValue, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { AdminNavigation } from "../components/AdminNavigation";
 import {
   AttendanceOverview,
   RecentAdmissions,
@@ -335,10 +335,8 @@ export function GatePage() {
             Verify tickets, admit groups, and track attendance at the entrance.
           </p>
         </div>
-        <Link className="button outline" to="/admin/analytics">
-          Booking analytics <ArrowRight size={16} aria-hidden />
-        </Link>
       </header>
+      <AdminNavigation />
       <div className="gate-top">
         <section
           className="gate-panel gate-picker"
