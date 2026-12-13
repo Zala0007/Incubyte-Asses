@@ -47,6 +47,7 @@ it("shows an owner the digital ticket and keeps the original booking price", asy
     tickets: 2,
     totalMinor: "250100",
     status: "CONFIRMED",
+    admission: null,
     qrCode: expect.stringMatching(/^data:image\/png;base64,/),
   });
 });

@@ -66,13 +66,18 @@ export function BookingsPage() {
         {data.data?.map((booking) => {
           const canCancel =
             booking.status === "CONFIRMED" &&
+            !booking.admission &&
             Date.parse(booking.event.startsAt) > Date.now();
           return (
             <article className="booking-card" key={booking.id}>
               <EventCover event={booking.event} />
               <div className="booking-info">
                 <span className={"status " + booking.status.toLowerCase()}>
-                  {booking.status === "CONFIRMED" ? "Confirmed" : "Cancelled"}
+                  {booking.status === "CANCELLED"
+                    ? "Cancelled"
+                    : booking.admission
+                      ? "Admission recorded"
+                      : "Ready for entry"}
                 </span>
                 <h2>{booking.event.name}</h2>
                 <p>
@@ -90,6 +95,11 @@ export function BookingsPage() {
                 </p>
                 <strong>{money(booking.totalMinor)}</strong>
                 <span>Booked {dateLabel(booking.bookedAt)}</span>
+                {booking.admission && (
+                  <span>
+                    Checked in {timeLabel(booking.admission.checkedInAt)}
+                  </span>
+                )}
                 {booking.status === "CONFIRMED" && (
                   <div className="booking-actions">
                     <button

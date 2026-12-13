@@ -1,6 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { Link } from "react-router-dom";
+import {
+  AttendanceOverview,
+  RecentAdmissions,
+  type AttendanceReport,
+} from "../components/Attendance";
 import { ErrorNotice, Loading } from "../components/ui";
 import { errorText } from "../lib/api";
 import { money } from "../lib/format";
@@ -24,6 +29,7 @@ interface BookingAnalytics {
   occupancy: Occupancy[];
   popularEvents: PopularEvent[];
   activity: ActivityDay[];
+  attendance?: AttendanceReport;
 }
 
 const count = new Intl.NumberFormat("en-IN");
@@ -188,6 +194,41 @@ export function AnalyticsPage() {
               </div>
             ))}
           </dl>
+          {data.attendance && (
+            <div className="analytics-breakdown gate-analytics">
+              <section
+                className="gate-panel"
+                aria-labelledby="event-attendance"
+              >
+                <h2 id="event-attendance">Event attendance</h2>
+                <AttendanceOverview attendance={data.attendance.summary} />
+                {data.attendance.events.length === 0 ? (
+                  <p className="gate-secondary">No confirmed reservations.</p>
+                ) : (
+                  <ul className="analytics-event-list">
+                    {data.attendance.events.map((event) => (
+                      <li key={event.eventId}>
+                        <div className="analytics-event-row">
+                          <strong>{event.eventName}</strong>
+                          <span>{event.rate}%</span>
+                        </div>
+                        <progress
+                          aria-label={event.eventName + " attendance"}
+                          max={100}
+                          value={event.rate}
+                        />
+                        <p>
+                          {count.format(event.admitted)} checked in of{" "}
+                          {count.format(event.reserved)} reserved
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+              <RecentAdmissions entries={data.attendance.recent} showEvent />
+            </div>
+          )}
           <EventBreakdown
             occupancy={data.occupancy}
             popularEvents={data.popularEvents}

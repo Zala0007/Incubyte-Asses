@@ -14,7 +14,10 @@ import { eventFields } from "./event-view.js";
 const count = z.number().int().positive().max(MAX_INVENTORY);
 const ticketInput = z.strictObject({ tickets: count });
 const seatsInput = z.strictObject({ seats: count });
-const withDetails = { event: { select: eventFields } } as const;
+const withDetails = {
+  event: { select: eventFields },
+  admission: { select: { checkedInAt: true } },
+} as const;
 
 function serialize<T extends Booking>(booking: T) {
   return { ...booking, totalMinor: booking.totalMinor.toString() };
@@ -86,7 +89,10 @@ async function cancel(
     reference.eventId,
     async (tx, event) => {
       // Check the current booking state after acquiring the same event lock used for changes to stock.
-      const booking = await tx.booking.findUniqueOrThrow({ where: { id } });
+      const booking = await tx.booking.findUniqueOrThrow({
+        where: { id },
+        include: { admission: { select: { id: true } } },
+      });
       if (booking.status === "CANCELLED") {
         throw new ApiError(
           409,
@@ -95,7 +101,7 @@ async function cancel(
         );
       }
       const cancelledAt = clock();
-      if (event.startsAt <= cancelledAt)
+      if (event.startsAt <= cancelledAt || booking.admission)
         throw new ApiError(
           409,
           "EVENT_STARTED",
@@ -110,7 +116,7 @@ async function cancel(
         data: { seatsAvailable: { increment: booking.tickets } },
         select: eventFields,
       });
-      return { ...updated, event: restoredEvent };
+      return { ...updated, event: restoredEvent, admission: null };
     },
     { allowDeleted: true },
   );

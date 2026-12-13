@@ -32,5 +32,6 @@ export interface Booking {
   status: "CONFIRMED" | "CANCELLED";
   bookedAt: string;
   cancelledAt: string | null;
+  admission?: { checkedInAt: string } | null;
   event: TicketEvent;
 }

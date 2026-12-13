@@ -26,6 +26,7 @@ model User {
   createdAt    DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
   bookings     Booking[]
+  admissions   Admission[]
 }
 
 model Event {
@@ -59,7 +60,21 @@ model Booking {
   cancelledAt    DateTime?     @db.Timestamptz(3)
   user           User          @relation(fields: [userId], references: [id], onDelete: Restrict)
   event          Event         @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  admission      Admission?
 
   @@index([userId, bookedAt, id])
   @@index([eventId, status])
+}
+
+model Admission {
+  id              String   @id @default(uuid()) @db.Uuid
+  bookingId       String   @unique @db.Uuid
+  administratorId String   @db.Uuid
+  attendees       Int
+  checkedInAt     DateTime @db.Timestamptz(3)
+  booking         Booking  @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  administrator   User     @relation(fields: [administratorId], references: [id], onDelete: Restrict)
+
+  @@index([checkedInAt, id])
+  @@index([administratorId])
 }

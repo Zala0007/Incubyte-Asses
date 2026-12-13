@@ -1,4 +1,4 @@
-import { Compass, LayoutGrid, LogOut, Ticket } from "lucide-react";
+import { Compass, LayoutGrid, LogOut, ScanLine, Ticket } from "lucide-react";
 import {
   Navigate,
   NavLink,
@@ -14,7 +14,9 @@ import { AuthPage } from "./features/AuthPage";
 import { BookingsPage } from "./features/BookingsPage";
 import { Catalogue } from "./features/Catalogue";
 import { EventDetailsPage } from "./features/EventDetailsPage";
+import { GatePage } from "./features/GatePage";
 import { useSession } from "./lib/session";
+import "./gate.css";
 
 function Layout() {
   const { session, signOut } = useSession();
@@ -42,9 +44,14 @@ function Layout() {
               <Ticket size={17} aria-hidden /> My bookings
             </NavLink>
             {user.role === "ADMIN" && (
-              <NavLink to="/admin">
-                <LayoutGrid size={16} aria-hidden /> Manage
-              </NavLink>
+              <>
+                <NavLink to="/admin" end>
+                  <LayoutGrid size={16} aria-hidden /> Manage
+                </NavLink>
+                <NavLink to="/admin/gate" aria-label="Gate Management">
+                  <ScanLine size={17} aria-hidden /> Gate
+                </NavLink>
+              </>
             )}
           </nav>
           <div className="account">
@@ -102,6 +109,7 @@ export function AppRoutes() {
         <Route element={<AdminOnly />}>
           <Route path="/admin" element={<AdminPage />} />
           <Route path="/admin/analytics" element={<AnalyticsPage />} />
+          <Route path="/admin/gate" element={<GatePage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

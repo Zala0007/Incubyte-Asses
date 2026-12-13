@@ -155,7 +155,7 @@ export async function renderTicketPdf(
     .fontSize(10)
     .fillColor(muted)
     .text(
-      "The QR code contains the booking reference only. It does not verify admission.",
+      "Present this QR code at the gate. Each booking admits its group once.",
       60,
       y,
       { width: 468 },

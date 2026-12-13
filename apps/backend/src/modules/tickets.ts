@@ -9,7 +9,7 @@ async function loadTicket(
   db: PrismaClient,
   id: string,
   userId: string,
-): Promise<TicketDetails> {
+): Promise<TicketDetails & { admission: { checkedInAt: Date } | null }> {
   const booking = await db.booking.findFirst({
     where: { id, userId },
     select: {
@@ -17,6 +17,7 @@ async function loadTicket(
       tickets: true,
       totalMinor: true,
       status: true,
+      admission: { select: { checkedInAt: true } },
       user: { select: { name: true } },
       event: { select: { name: true, venue: true, startsAt: true } },
     },
@@ -37,6 +38,7 @@ async function loadTicket(
     tickets: booking.tickets,
     totalMinor: booking.totalMinor.toString(),
     status: booking.status,
+    admission: booking.admission,
   };
 }
 

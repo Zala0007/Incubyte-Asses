@@ -2,6 +2,7 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 import { Router } from "express";
 import { requireAdmin } from "./auth.js";
 import type { Clock } from "./event-inventory.js";
+import { readAttendance } from "./gate-attendance.js";
 
 const dayMs = 86_400_000;
 const activityDays = 14;
@@ -90,6 +91,7 @@ async function readAnalytics(db: PrismaClient, now: Date) {
 
       const byDay = new Map(activity.map((row) => [row.date, row]));
       return {
+        attendance: await readAttendance(tx),
         summary: {
           upcomingEvents: upcoming.length,
           confirmedBookings: Number(totals.confirmedBookings),

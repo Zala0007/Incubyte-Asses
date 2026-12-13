@@ -48,6 +48,7 @@ beforeAll(async () => {
   await db.$connect();
 });
 afterEach(async () => {
+  await db.admission.deleteMany();
   await db.booking.deleteMany();
   await db.event.deleteMany();
   await db.user.deleteMany();

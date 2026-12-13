@@ -1377,3 +1377,36 @@ p {
     transition-duration: 0.01ms !important;
   }
 }
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .event-card {
+    transition:
+      transform 180ms ease,
+      box-shadow 180ms ease;
+  }
+  .event-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 28px #34261b14;
+  }
+  .event-art img {
+    transition: transform 300ms ease;
+  }
+  .event-card:hover .event-art img {
+    transform: scale(1.035);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .modal[open] {
+    animation: frontrow-dialog-in 170ms ease-out both;
+  }
+  .button:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  @keyframes frontrow-dialog-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.99);
+    }
+  }
+}

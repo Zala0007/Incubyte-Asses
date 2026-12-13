@@ -20,6 +20,7 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly details?: unknown,
   ) {
     super(message);
   }
@@ -45,6 +46,7 @@ export async function request<T>(
     throw new ApiError(
       response.status,
       detail?.error?.message ?? "The service is unavailable. Try again.",
+      detail,
     );
   }
   if (responseType) return (await response.blob()) as T;

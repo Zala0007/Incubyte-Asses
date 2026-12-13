@@ -247,3 +247,156 @@ test("mobile navigation and catalogue fit the screen", async ({ page }) => {
     page.getByRole("heading", { name: "Welcome back." }),
   ).toBeVisible();
 });
+
+test("a customer ticket admits its group exactly once at Gate Management", async ({
+  page,
+}) => {
+  test.setTimeout(45_000);
+  const email = process.env.ADMIN_EMAIL;
+  const password = process.env.ADMIN_PASSWORD;
+  if (!email || !password) throw new Error("Configure the seeded E2E admin.");
+  async function signInAdmin() {
+    await page.goto("/login");
+    await page.getByLabel("Email address").fill(email!);
+    await page.getByLabel("Password").fill(password!);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(
+      page.getByRole("link", { name: "Manage", exact: true }),
+    ).toBeVisible();
+    const token = await page.evaluate(
+      () =>
+        JSON.parse(sessionStorage.getItem("frontrow.session")!).token as string,
+    );
+    return { Authorization: "Bearer " + token };
+  }
+  const eventName = "Monsoon Session " + randomUUID().slice(0, 6);
+  const created = await page.request.post("/api/events", {
+    headers: await signInAdmin(),
+    data: {
+      name: eventName,
+      code: "GATE-" + randomUUID().slice(0, 8),
+      category: "Concert",
+      venue: "Riverfront Hall",
+      startsAt: new Date(Date.now() + 3_600_000).toISOString(),
+      priceMinor: 90000,
+      seatsAvailable: 10,
+    },
+  });
+  expect(created.status()).toBe(201);
+  const { id } = await created.json();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await register(page);
+  await page
+    .getByRole("button", { name: "Book tickets for " + eventName })
+    .click();
+  const booking = page.getByRole("dialog", { name: "Book tickets" });
+  await booking.getByRole("button", { name: "Increase quantity" }).click();
+  await booking.getByRole("button", { name: "Confirm booking" }).click();
+  await page.getByRole("link", { name: "View booking" }).click();
+  await page.getByRole("button", { name: "View ticket" }).click();
+  const ticket = page.getByRole("dialog", { name: "Digital ticket" });
+  await expect(ticket.getByAltText("Booking reference QR code")).toBeVisible();
+  const qrCode = await ticket
+    .getByAltText("Booking reference QR code")
+    .getAttribute("src");
+  if (!qrCode) throw new Error("The issued ticket has no QR image.");
+  const reference = (
+    await ticket.locator(".digital-ticket-code").innerText()
+  ).trim();
+  await ticket.getByRole("button", { name: "Close dialog" }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  const headers = await signInAdmin();
+  const eventPath = "/api/events/" + id;
+  expect(
+    (
+      await page.request.put(eventPath, {
+        headers,
+        data: { startsAt: new Date(Date.now() - 5_000).toISOString() },
+      })
+    ).ok(),
+  ).toBeTruthy();
+  try {
+    await page
+      .getByRole("link", { name: "Gate Management", exact: true })
+      .click();
+    await page.getByLabel("Find an event").fill(eventName);
+    await page.getByLabel("Gate event").selectOption(id);
+    await expect(page.getByRole("heading", { name: eventName })).toBeVisible();
+    await capture(page, "gate-desktop", true);
+    await page.evaluate(() => {
+      Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+        configurable: true,
+        value: () =>
+          Promise.reject(
+            new DOMException("Denied for browser test", "NotAllowedError"),
+          ),
+      });
+    });
+    await page.getByRole("button", { name: "Start camera" }).click();
+    await expect(
+      page.getByText(/camera access|camera is unavailable/i),
+    ).toBeVisible();
+    await page.getByLabel("Booking reference").fill(reference);
+    await page.getByRole("button", { name: "Verify ticket" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Valid ticket" }),
+    ).toBeVisible();
+    await capture(page, "gate-valid", true);
+    await page
+      .getByRole("button", { name: "Confirm admission for 2 attendees" })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Admission recorded" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("progressbar", { name: "Attendance progress" }),
+    ).toHaveAttribute("value", "100");
+    await capture(page, "gate-success", true);
+    await page.getByRole("button", { name: "Verify next ticket" }).click();
+    await expect(page.getByLabel("Booking reference")).toBeFocused();
+    await page.evaluate((imageUrl) => {
+      Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+        configurable: true,
+        value: async () => {
+          const qr = new Image();
+          qr.src = imageUrl;
+          await qr.decode();
+          const canvas = document.createElement("canvas");
+          canvas.width = canvas.height = 320;
+          const context = canvas.getContext("2d")!;
+          const stream = canvas.captureStream(12);
+          const track = stream.getVideoTracks()[0];
+          const refresh = window.setInterval(() => {
+            if (track.readyState === "ended") window.clearInterval(refresh);
+            else context.drawImage(qr, 0, 0, 320, 320);
+          }, 90);
+          return stream;
+        },
+      });
+    }, qrCode);
+    await page.getByRole("button", { name: "Start camera" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Already checked in" }),
+    ).toBeVisible();
+    await capture(page, "gate-duplicate", true);
+    for (const width of [768, 375]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+    }
+    await capture(page, "gate-mobile", true);
+    expect(
+      (await (await page.request.get(eventPath, { headers })).json()).event
+        .seatsAvailable,
+    ).toBe(8);
+    await page.setViewportSize({ width: 1440, height: 1040 });
+    await page.goto("/admin/analytics");
+    await expect(
+      page.getByRole("heading", { name: "Event attendance" }),
+    ).toBeVisible();
+    await capture(page, "gate-analytics", true);
+  } finally {
+    await page.request.delete(eventPath, { headers });
+  }
+});

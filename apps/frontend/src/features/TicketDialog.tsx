@@ -14,6 +14,7 @@ interface DigitalTicket {
   tickets: number;
   totalMinor: string;
   status: "CONFIRMED";
+  admission?: { checkedInAt: string } | null;
   qrCode: string;
 }
 
@@ -49,7 +50,9 @@ export function TicketDialog({
           <div className="digital-ticket">
             <header className="digital-ticket-header">
               <h3>{data.event.name}</h3>
-              <span className="status confirmed">Confirmed</span>
+              <span className="status confirmed">
+                {data.admission ? "Admission recorded" : "Ready for entry"}
+              </span>
             </header>
             <dl className="digital-ticket-fields">
               <div>
@@ -86,8 +89,11 @@ export function TicketDialog({
                 </p>
                 <p className="digital-ticket-code">{data.bookingReference}</p>
                 <p>
-                  The QR code identifies the booking. It does not verify
-                  admission.
+                  {data.admission
+                    ? "Checked in " +
+                      timeLabel(data.admission.checkedInAt) +
+                      "."
+                    : "Present this QR code at the gate. Each booking admits its group once."}
                 </p>
               </div>
             </div>
