@@ -90,6 +90,64 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("reveals and hides the password without changing its value", async () => {
+  const { user } = openPortal("/login", () => json({}));
+  const password = screen.getByLabelText("Password") as HTMLInputElement;
+  await user.type(password, "a-private-password");
+  await user.click(screen.getByRole("button", { name: "Show password" }));
+  expect(password.type).toBe("text");
+  expect(password.value).toBe("a-private-password");
+  await user.click(screen.getByRole("button", { name: "Hide password" }));
+  expect(password.type).toBe("password");
+});
+
+it("features the next bookable event from any category and links to its details", async () => {
+  const { user } = openPortal(
+    "/",
+    (url) =>
+      url.pathname.endsWith(event.id)
+        ? json({ event, bookingState: "AVAILABLE", relatedEvents: [] })
+        : json([{ ...event, category: "Workshop" }]),
+    session,
+  );
+  await user.click(
+    await screen.findByRole("link", { name: "View featured event" }),
+  );
+  expect(
+    await screen.findByRole("heading", { name: event.name, level: 1 }),
+  ).toBeTruthy();
+});
+
+it("filters the ticket wallet and keeps the full booking reference available", async () => {
+  const history = [
+    booking,
+    {
+      ...booking,
+      id: "past-reference",
+      event: {
+        ...event,
+        name: "Earlier show",
+        startsAt: "2000-01-01T12:00:00Z",
+      },
+      admission: { checkedInAt: "2000-01-01T12:00:00Z" },
+    },
+    {
+      ...booking,
+      id: "cancelled-reference",
+      event: { ...event, name: "Cancelled show" },
+      status: "CANCELLED",
+    },
+  ];
+  const { user } = openPortal("/bookings", () => json(history), session);
+  await user.click(await screen.findByRole("button", { name: "Past" }));
+  expect(screen.getByRole("heading", { name: "Earlier show" })).toBeTruthy();
+  expect(screen.getByText("past-reference")).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Cancelled show" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Cancelled bookings" }));
+  expect(screen.getByRole("heading", { name: "Cancelled show" })).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Earlier show" })).toBeNull();
+});
+
 it.each([
   { mode: "login", button: "Sign in" },
   { mode: "register", button: "Create account" },
