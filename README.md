@@ -22,18 +22,19 @@ Open [the portal](http://127.0.0.1:5173). The API listens on port 3000 by defaul
 
 ## Explore the portal
 
-| View            | Running application                                       |
-| --------------- | --------------------------------------------------------- |
-| Discover        | [Event catalogue](docs/screenshots/catalogue.png)         |
-| Search          | [Name and price filters](docs/screenshots/search.png)     |
-| Reserve         | [Ticket quantity and price](docs/screenshots/booking.png) |
-| Manage tickets  | [My bookings](docs/screenshots/my-bookings.png)           |
-| Print a ticket  | [Digital ticket](docs/screenshots/digital-ticket.png)     |
-| Manage events   | [Administrator console](docs/screenshots/admin.png)       |
-| Review activity | [Administrator analytics](docs/screenshots/analytics.png) |
-| Admit a group   | [Gate Management](docs/screenshots/gate-desktop.png)      |
-| Share an event  | [Event details](docs/screenshots/event-details.png)       |
-| Mobile          | [Responsive catalogue](docs/screenshots/mobile.png)       |
+| Workflow            | Frontrow in Chromium                                                                                                                    |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Sign in or register | [Sign in](docs/screenshots/login.png) · [Registration](docs/screenshots/register.png)                                                   |
+| Discover events     | [Catalogue](docs/screenshots/catalogue.png) · [Search and filters](docs/screenshots/search.png) · [Mobile](docs/screenshots/mobile.png) |
+| View an event       | [Details, sharing, and calendar export](docs/screenshots/event-details.png)                                                             |
+| Reserve seats       | [Ticket quantity and booking total](docs/screenshots/booking.png)                                                                       |
+| Manage reservations | [My bookings](docs/screenshots/my-bookings.png)                                                                                         |
+| Present a ticket    | [Digital QR ticket](docs/screenshots/digital-ticket.png) · [Sample PDF](docs/screenshots/print-ticket.pdf)                              |
+| Manage events       | [Admin table](docs/screenshots/admin.png) · [Mobile actions](docs/screenshots/admin-mobile.png)                                         |
+| Review activity     | [Booking and attendance analytics](docs/screenshots/analytics.png)                                                                      |
+| Admit a group       | [Gate Management](docs/screenshots/gate-desktop.png) · [Mobile Gate](docs/screenshots/gate-mobile.png)                                  |
+
+The [visual audit](docs/visual-audit.md) records the before-and-after comparisons, responsive checks, and test results.
 
 ## Architecture
 
