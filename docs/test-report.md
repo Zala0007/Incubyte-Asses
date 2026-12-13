@@ -1,17 +1,23 @@
 # Test report
 
-Executed on 12 December 2026 (IST) using Windows, Node.js 22.17.0, PostgreSQL 18.4, Vitest 5.1.2 and Playwright 1.61.0 with Chromium. API tests used a dedicated PostgreSQL test database. Browser tests used a separately seeded application database.
+Executed on 13 December 2026 (IST) using Windows, Node.js 22.17.0, PostgreSQL 18.4, Vitest 5.1.2 and Playwright 1.61.0 with Chromium. API tests used a dedicated PostgreSQL test database. Browser tests used a separately seeded application database.
 
-| Check                                   | Passed | Failed | Skipped |
-| --------------------------------------- | -----: | -----: | ------: |
-| Authentication API                      |     11 |      0 |       0 |
-| Event API                               |     15 |      0 |       0 |
-| Booking, cancellation and add-seats API |     27 |      0 |       0 |
-| React booking component                 |      2 |      0 |       0 |
-| Chromium end to end                     |      3 |      0 |       0 |
-| **Total**                               | **58** |  **0** |   **0** |
+| Check                                   |  Passed | Failed | Skipped |
+| --------------------------------------- | ------: | -----: | ------: |
+| Authentication API                      |      11 |      0 |       0 |
+| Event API                               |      15 |      0 |       0 |
+| Booking, cancellation and add-seats API |      27 |      0 |       0 |
+| Digital ticket and PDF API              |       5 |      0 |       0 |
+| Administrator analytics API             |       4 |      0 |       0 |
+| Event details and calendar API          |       7 |      0 |       0 |
+| Readiness and production bootstrap      |       4 |      0 |       0 |
+| React components and portal flows       |      23 |      0 |       0 |
+| Chromium end to end                     |       4 |      0 |       0 |
+| **Total**                               | **100** |  **0** |   **0** |
 
-`npm run check` passed formatting, ESLint, TypeScript, Vitest and the production builds for both workspaces. `npm run test:coverage` produced the coverage below, and `npm run test:e2e` passed the Chromium customer, admin and mobile scenarios. The six images in [docs/screenshots](screenshots/) were captured during browser verification.
+`npm run check` passed formatting, ESLint, TypeScript, Vitest and the production builds for both workspaces. `npm run test:coverage` produced the coverage below. `npm run test:e2e` covered customer booking, PDF download and cancellation, administrator event management and analytics, shared event links and calendar downloads, and mobile navigation. The images in [docs/screenshots](screenshots/) were captured during browser verification.
+
+`npm run smoke` passed against the compiled API and the built frontend on separate local origins. It checked readiness against PostgreSQL, direct event URL fallback, the catalogue sign-in requirement, authenticated catalogue access, and CORS preflight and origin restrictions.
 
 ## Database evidence
 
@@ -24,18 +30,15 @@ Executed on 12 December 2026 (IST) using Windows, Node.js 22.17.0, PostgreSQL 18
 
 ## Coverage
 
-| Scope           |            Lines |       Branches |
-| --------------- | ---------------: | -------------: |
-| Backend source  | 90.95% (181/199) | 80.95% (68/84) |
-| Frontend source |   5.93% (15/253) | 4.89% (13/266) |
+| Scope           |            Lines |         Branches |
+| --------------- | ---------------: | ---------------: |
+| Backend source  | 94.72% (305/322) |  80.87% (93/115) |
+| Frontend source | 85.84% (285/332) | 74.25% (248/334) |
+| All source      | 90.21% (590/654) | 75.94% (341/449) |
 
 These are Vitest V8 measurements. They include server bootstrap and frontend entry files. Playwright measures the user workflows separately from this coverage. Chrome-family verification used Chromium. Other browser engines and production hosting remain unverified.
 
-The dependency audit reported zero vulnerabilities after updating Vitest and pinning patched Prisma tooling dependencies.
-
-Follow-up verification passed a clean install, Prisma Client generation, formatting, lint, and both production builds from a temporary copy of the repository. The Chromium customer booking and cancellation flow also passed with the API on port 3987.
-
-The first GitHub Actions run passed on commit `21db212`, including PostgreSQL migrations and seeding, formatting, lint, type checking, coverage tests, production builds, and Chromium end-to-end tests. [View the CI run and test artifacts](https://github.com/Zala0007/Incubyte-Asses/actions/runs/49027362246).
+The latest published verification in this report passed on commit `2e16fe4` with 92 Vitest tests and four Chromium scenarios. The production-readiness changes reported above were verified locally. [View the GitHub Actions run and test artifacts](https://github.com/Zala0007/Incubyte-Asses/actions/runs/49032969598).
 
 ## Red–Green–Refactor checkpoints
 
@@ -45,5 +48,8 @@ The first GitHub Actions run passed on commit `21db212`, including PostgreSQL mi
 | Events            | `8ed1f1a` · 15 cases failed before the event routes were added                            | `6a6f7e0`    |
 | Booking lifecycle | `4d2814a` · 27 cases failed at missing booking, history, cancellation or add-seats routes | `c1414bd`    |
 | Booking controls  | `4cb9c02` · both React cases failed because the controls had yet to render                | `48b98ab`    |
+| Event details UI  | `efc766a` · four cases failed before the details page was available                       | `2e16fe4`    |
+
+The production-readiness tests initially observed 404 responses for both readiness states, rate limiting shared across distinct proxy clients, and six demo events created by the admin-only bootstrap. All four cases passed after the implementation.
 
 `38da1c4` combined the inventory row read with lock acquisition. The full 55-case Vitest suite passed after the refactor. The [CI workflow](../.github/workflows/ci.yml) runs verification from a fresh checkout on pushes and pull requests.

@@ -1,6 +1,6 @@
 # Frontrow
 
-Frontrow is a ticket booking portal for live events. Customers can create an account, discover events by name, venue, category, date or price, book tickets and manage their reservations. Administrators can publish, edit and remove events and add seats. Inventory and bookings persist in PostgreSQL.
+Frontrow is a ticket booking portal for live events. Customers can filter the catalogue, share event pages, export calendar files, reserve seats, and download digital tickets. Administrators manage events and review booking activity. Inventory and reservations persist in PostgreSQL.
 
 ![Frontrow event catalogue](docs/screenshots/catalogue.png)
 
@@ -22,25 +22,30 @@ Open [the portal](http://127.0.0.1:5173). The API listens on port 3000 by defaul
 
 ## Explore the portal
 
-| View           | Running application                                       |
-| -------------- | --------------------------------------------------------- |
-| Discover       | [Event catalogue](docs/screenshots/catalogue.png)         |
-| Search         | [Name and price filters](docs/screenshots/search.png)     |
-| Reserve        | [Ticket quantity and price](docs/screenshots/booking.png) |
-| Manage tickets | [My bookings](docs/screenshots/my-bookings.png)           |
-| Manage events  | [Administrator console](docs/screenshots/admin.png)       |
-| Mobile         | [Responsive catalogue](docs/screenshots/mobile.png)       |
+| View            | Running application                                       |
+| --------------- | --------------------------------------------------------- |
+| Discover        | [Event catalogue](docs/screenshots/catalogue.png)         |
+| Search          | [Name and price filters](docs/screenshots/search.png)     |
+| Reserve         | [Ticket quantity and price](docs/screenshots/booking.png) |
+| Manage tickets  | [My bookings](docs/screenshots/my-bookings.png)           |
+| Print a ticket  | [Digital ticket](docs/screenshots/digital-ticket.png)     |
+| Manage events   | [Administrator console](docs/screenshots/admin.png)       |
+| Review activity | [Administrator analytics](docs/screenshots/analytics.png) |
+| Share an event  | [Event details](docs/screenshots/event-details.png)       |
+| Mobile          | [Responsive catalogue](docs/screenshots/mobile.png)       |
 
 ## Architecture
 
 The npm workspace contains a React, Tailwind and Vite SPA and a strict TypeScript Express API with Prisma. Zod validates requests. Passwords use bcrypt and protected routes use two-hour bearer sessions. Booking and cancellation update stock inside a PostgreSQL transaction with a lock on the event row. Prices use integer paise, and booking totals are serialized as strings to retain exact values.
 
-- [OpenAPI specification](docs/openapi.yaml) covers all 11 API operations.
+- [OpenAPI specification](docs/openapi.yaml) documents the API and readiness probe.
 - [Architecture and decisions](docs/architecture.md) explains concurrency, deletion, money and time.
 - [Feature verification](docs/requirements.md) maps product requirements to automated checks.
 - [Test report](docs/test-report.md) records actual test results and coverage.
 
 The admin console lists upcoming events. Administrators can update or remove earlier events by ID through the API. Frontrow records ticket reservations without processing payments.
+
+Confirmed bookings have owner-only PDF downloads. Cancelled bookings remain in history and can no longer generate a PDF. Ticket QR codes contain the booking reference without verifying admission. Shared event links take visitors back to the event after sign-in.
 
 ## Verify
 
@@ -55,6 +60,10 @@ npm run test:e2e
 `npm run check` runs formatting, lint, type checking, Vitest and the production build. Playwright starts the local app and expects the seeded app database and admin credentials. Use a fresh seeded database for a repeatable browser run. The [CI workflow](.github/workflows/ci.yml) creates its own databases and runs both suites.
 
 The commit history records the authentication, event, booking and ticket-control tests before their implementations. The Red commits are intentionally failing checkpoints and the Green commits restore passing behavior. See the [test report](docs/test-report.md) for the observed failures and results.
+
+## Deploy
+
+The [deployment guide](docs/deployment.md) covers PostgreSQL migrations, administrator bootstrapping, HTTPS, CORS, frontend routing, and the read-only smoke command.
 
 ## Project provenance
 

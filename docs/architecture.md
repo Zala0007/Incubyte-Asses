@@ -23,3 +23,15 @@ Prices use integer paise. Booking totals use PostgreSQL BIGINT and travel over J
 ## Session scope
 
 The browser stores a short-lived bearer token in sessionStorage so a refresh can restore the active tab’s session. Signing out clears local session state. JWTs expire on the server after two hours. The application can be served same-origin behind a reverse proxy, and the API supports one configured frontend origin. No payment processing is included.
+
+## Tickets and event links
+
+The digital ticket uses the booking's existing UUID as its unique reference. Both ticket endpoints look up the booking by ID and authenticated owner and reject cancelled bookings. The API renders PDFs on demand and returns the historical booking price. The QR code holds only the booking reference. Frontrow has no admission verification mechanism, and a previously downloaded file cannot be recalled. The PDF uses embedded Latin, Devanagari, and Gujarati fonts for customer and event text.
+
+The event details read and iCalendar export require a session. Event pages preserve the return path through sign-in and reuse the catalogue's booking dialog. The server controls booking availability and related events. Calendar files use an event-specific UID and a UTC start time.
+
+## Analytics and readiness
+
+Administrators read analytics from a PostgreSQL repeatable-read snapshot. Booking value sums historical totals for confirmed reservations. Occupancy uses confirmed seats plus current availability as capacity. Activity counts creations and cancellations separately over 14 UTC dates. Event management and analytics share the same admin authorization.
+
+The readiness endpoint performs a simple PostgreSQL query without a session. The API can read a forwarded client address for authentication rate limits when configured for a trusted proxy topology. See the [deployment guide](deployment.md) for configuration.

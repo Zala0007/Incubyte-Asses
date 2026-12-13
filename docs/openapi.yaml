@@ -7,6 +7,31 @@ servers:
 security:
   - bearerAuth: []
 paths:
+  /health/ready:
+    servers:
+      - url: http://127.0.0.1:3000
+    get:
+      summary: Check whether the API can reach PostgreSQL
+      security: []
+      responses:
+        "200":
+          description: PostgreSQL is reachable
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, enum: [ready] }
+        "503":
+          description: PostgreSQL is unavailable
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, enum: [unavailable] }
   /auth/register:
     post:
       summary: Register a customer and start a session
@@ -115,6 +140,18 @@ paths:
   /events/{id}:
     parameters:
       - $ref: "#/components/parameters/Id"
+    get:
+      summary: Show a visible event, booking availability, and up to three related upcoming events
+      responses:
+        "200":
+          description: Event details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventDetails"
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/Missing" }
     put:
       summary: Update one or more event fields (admin)
       description: seatsAvailable replaces the available count. Use add-seats for an increment.
@@ -140,6 +177,20 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Missing" }
         "409": { $ref: "#/components/responses/Conflict" }
+  /events/{id}/calendar.ics:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      summary: Download an iCalendar file for a visible event
+      responses:
+        "200":
+          description: iCalendar attachment with a stable event UID and UTC start time
+          content:
+            text/calendar:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/Missing" }
   /events/{id}/book:
     parameters:
       - $ref: "#/components/parameters/Id"
@@ -201,6 +252,38 @@ paths:
               schema:
                 { type: array, items: { $ref: "#/components/schemas/Booking" } }
         "401": { $ref: "#/components/responses/Unauthorized" }
+  /bookings/{id}/ticket:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      summary: View a confirmed digital ticket as its owner
+      description: The QR encodes the booking reference only. It does not verify admission.
+      responses:
+        "200":
+          description: Owner's digital ticket with its historical booking price
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DigitalTicket"
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/Missing" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /bookings/{id}/ticket.pdf:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      summary: Download the owner's confirmed ticket PDF
+      responses:
+        "200":
+          description: PDF attachment
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/Missing" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /bookings/{id}/cancel:
     parameters:
       - $ref: "#/components/parameters/Id"
@@ -213,6 +296,19 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Missing" }
         "409": { $ref: "#/components/responses/Conflict" }
+  /admin/analytics:
+    get:
+      summary: Report booking metrics for administrators
+      description: Booking value and ticket totals count confirmed bookings. Activity shows creation and cancellation separately for the last 14 UTC dates.
+      responses:
+        "200":
+          description: Booking totals, upcoming occupancy, top five events, and daily activity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingAnalytics"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -319,6 +415,109 @@ components:
         status: { type: string, enum: [CONFIRMED, CANCELLED] }
         bookedAt: { type: string, format: date-time }
         cancelledAt: { type: string, format: date-time, nullable: true }
+    EventDetails:
+      type: object
+      required: [event, bookingState, relatedEvents]
+      properties:
+        event:
+          $ref: "#/components/schemas/Event"
+        bookingState: { type: string, enum: [AVAILABLE, SOLD_OUT, STARTED] }
+        relatedEvents:
+          type: array
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/Event"
+    DigitalTicket:
+      type: object
+      required:
+        [
+          bookingReference,
+          customerName,
+          event,
+          tickets,
+          totalMinor,
+          status,
+          qrCode,
+        ]
+      properties:
+        bookingReference: { type: string, format: uuid }
+        customerName: { type: string }
+        event:
+          type: object
+          required: [name, venue, startsAt]
+          properties:
+            name: { type: string }
+            venue: { type: string }
+            startsAt: { type: string, format: date-time }
+        tickets: { type: integer, minimum: 1 }
+        totalMinor:
+          {
+            type: string,
+            pattern: "^[0-9]+$",
+            description: Historical total in paise,
+          }
+        status: { type: string, enum: [CONFIRMED] }
+        qrCode:
+          { type: string, description: PNG data URL for the opaque reference }
+    BookingAnalytics:
+      type: object
+      required: [summary, occupancy, popularEvents, activity]
+      properties:
+        summary:
+          type: object
+          required:
+            [
+              upcomingEvents,
+              confirmedBookings,
+              cancelledBookings,
+              ticketsBooked,
+              totalBookingValueMinor,
+            ]
+          properties:
+            upcomingEvents: { type: integer, minimum: 0 }
+            confirmedBookings: { type: integer, minimum: 0 }
+            cancelledBookings: { type: integer, minimum: 0 }
+            ticketsBooked: { type: integer, minimum: 0 }
+            totalBookingValueMinor:
+              {
+                type: string,
+                pattern: "^[0-9]+$",
+                description: Confirmed booking value in paise,
+              }
+        occupancy:
+          type: array
+          items:
+            allOf:
+              - $ref: "#/components/schemas/BookedSeatsByEvent"
+              - type: object
+                required: [availableSeats, capacity, occupancyPercent]
+                properties:
+                  availableSeats: { type: integer, minimum: 0 }
+                  capacity: { type: integer, minimum: 0 }
+                  occupancyPercent: { type: number, minimum: 0, maximum: 100 }
+        popularEvents:
+          type: array
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/BookedSeatsByEvent"
+        activity:
+          type: array
+          minItems: 14
+          maxItems: 14
+          items:
+            type: object
+            required: [date, bookings, cancellations]
+            properties:
+              date: { type: string, format: date }
+              bookings: { type: integer, minimum: 0 }
+              cancellations: { type: integer, minimum: 0 }
+    BookedSeatsByEvent:
+      type: object
+      required: [eventId, eventName, bookedSeats]
+      properties:
+        eventId: { type: string, format: uuid }
+        eventName: { type: string }
+        bookedSeats: { type: integer, minimum: 0 }
     Error:
       type: object
       required: [error]
